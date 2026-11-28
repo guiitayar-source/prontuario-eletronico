@@ -128,7 +128,7 @@ describe('RCE eletrônica no modelo oficial (transição, sem número SNCR)', ()
   });
 
   it('emissão bloqueada se faltar campo obrigatório', async () => {
-    await assert.rejects(electronic({ ...rce, rce_fields: null }), /preencha CRM\/UF, medicamento/);
+    await assert.rejects(electronic({ ...rce, rce_fields: null }), /abaixo do texto da receita \(CRM\/UF, medicamento/);
     await assert.rejects(electronic({ ...rce, patient_cpf: '' }), /CPF do paciente/);
     await assert.rejects(electronic({ ...rce, patient_address_number: '' }), /logradouro, número, cidade e UF/);
     await assert.rejects(electronic({ ...rce, letterhead_address: '' }), /endereço completo e telefone/);
