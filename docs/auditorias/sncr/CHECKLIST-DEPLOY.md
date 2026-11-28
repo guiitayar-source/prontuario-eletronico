@@ -181,6 +181,12 @@ não é parte da aplicação nem evidência de homologação ou de emissão real
 Essas verificações locais não garantem estabilidade em produção. Não houve novo teste externo,
 alteração de configuração, migração remota ou liberação de emissão real nesta mudança.
 
+> **Atualização de 28/11/2026:** o botão “Colocar numeração da Anvisa” saiu. A RCE mostra duas
+> opções lado a lado, “Sem numeração” (padrão; assina pelo rodapé) e “Com numeração SNCR”
+> (passo a passo do `RcePanel`). A segunda fica desabilitada enquanto `SNCR_ENVIRONMENT` não está
+> definido. Os campos do modelo oficial ficam sempre à vista, porque os dois caminhos os usam.
+> Teste de tela: `tests/browser/prescriptions.spec.ts`.
+
 ## 4B. Notificações de Receita A e B eletrônicas (11/11/2026)
 
 Mesmo passo a passo da RCE com numeração (editor › “Colocar numeração da Anvisa”), escolhendo
