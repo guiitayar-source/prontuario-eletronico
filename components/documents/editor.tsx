@@ -16,7 +16,14 @@ import {
 } from '@/lib/signature/providers';
 import { prescriptionCategories, prescriptionSigningBlock, type PrescriptionCategory } from '@/lib/sncr/policy';
 import { RceFieldsEditor, RcePanel, useRceEnvironment } from './rce-panel';
-import { isNumberedCategory, numberedCategoryOf, numberedLabels, numberedStateLabel } from '@/lib/sncr/rce';
+import {
+  emptyRceFields,
+  isNumberedCategory,
+  numberedCategoryOf,
+  numberedLabels,
+  numberedStateLabel,
+  validateRceFields,
+} from '@/lib/sncr/rce';
 export function DocumentEditor({
   docs,
   prescription = false,
@@ -30,6 +37,7 @@ export function DocumentEditor({
   const [choosingProvider, setChoosingProvider] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [rceExpandedFor, setRceExpandedFor] = useState<string | null>(null);
+  const [rceSignProblem, setRceSignProblem] = useState<{ id: string; message: string } | null>(null);
   const rceDetailsId = useId();
   // Validação expirada com a página aberta: revalida direto no mesmo provedor.
   const expiredProvider = isSignatureProviderId(docs.signatureExpired)
@@ -42,8 +50,11 @@ export function DocumentEditor({
   const isRecipe = d.kind === 'Receita';
   const myTemplates = docs.templates.filter((t) => (t.kind || 'Receita') === d.kind).length;
   const rceLocked = !!d.rce_emission;
-  const rceExpanded = rceLocked || rceExpandedFor === d.id;
   const category = d.prescription_category || 'RCE';
+  // Sem SNCR ligado não há numeração a colocar: os campos da RCE eletrônica são o que vai
+  // assinado (o texto livre não entra no modelo oficial), então ficam sempre à vista.
+  const rceFieldsOnly = isRecipe && category === 'RCE' && !rceTest;
+  const rceExpanded = rceLocked || rceFieldsOnly || rceExpandedFor === d.id;
   const signingBlock = isRecipe ? prescriptionSigningBlock(category) : null;
   const noun = prescription ? 'receita' : 'documento';
   // Both RCE paths are on screen only while the SNCR integration is enabled.
@@ -57,6 +68,17 @@ export function DocumentEditor({
     if (isSigned || isSigning || rceLocked) return;
     docs.setDraft({ ...d!, ...fields });
   }
+  /** RCE eletrônica: confere os campos do modelo oficial antes de abrir a assinatura. */
+  function rceFieldsProblem() {
+    if (!isRecipe || category !== 'RCE') return '';
+    try {
+      validateRceFields(d!.rce_fields || emptyRceFields());
+      return '';
+    } catch (err) {
+      return `Antes de assinar a RCE eletrônica, preencha os campos de “Receita de Controle Especial eletrônica”, logo abaixo do texto. ${(err as Error).message} O texto livre não vai para o modelo oficial da Anvisa, que tem um medicamento por receita.`;
+    }
+  }
+  const rceProblem = rceSignProblem?.id === d.id ? rceSignProblem.message : '';
 
   return (
     <>
@@ -350,7 +372,7 @@ export function DocumentEditor({
       </fieldset>
       {showNumbered && (
         <div className="rce-disclosure">
-          {!rceLocked && (
+          {!rceLocked && !rceFieldsOnly && (
             <button
               type="button"
               className="secondary rce-disclosure-toggle"
@@ -367,6 +389,8 @@ export function DocumentEditor({
             <section aria-label={`${numberedName.short} eletrônica`} className="rce-fields-section">
               <h3>{numberedName.full} eletrônica</h3>
               <p className="rce-flow-note">
+                {numbered === 'RCE' &&
+                  'Ao assinar digitalmente, a receita sai no modelo oficial da Anvisa com estes campos, e não com o texto acima. Para dois medicamentos, faça duas receitas. '}
                 Campos impressos no modelo oficial da Anvisa: um medicamento por receita. O CPF e o
                 endereço do paciente vêm do cadastro; o endereço e o telefone do consultório, dos seus
                 dados profissionais.
@@ -489,6 +513,14 @@ export function DocumentEditor({
                   gap: '6px',
                 }}
                 onClick={() => {
+                  if (docs.signatureSession && !isSigning) {
+                    const problem = rceFieldsProblem();
+                    setRceSignProblem(problem ? { id: d.id, message: problem } : null);
+                    if (problem) {
+                      setRceExpandedFor(d.id);
+                      return;
+                    }
+                  }
                   if (!docs.signatureSession) {
                     if (expiredProvider) void docs.connectSignature(expiredProvider);
                     else setChoosingProvider(true);
@@ -517,6 +549,11 @@ export function DocumentEditor({
           </>
         )}
       </div>
+      {rceProblem && !rceLocked && !isSigned && (
+        <p role="alert" className="rce-footer-note">
+          {rceProblem}
+        </p>
+      )}
       {transitionOnly && !rceLocked && (
         <p className="rce-footer-note">
           “Assinar sem número SNCR” usa o fluxo de transição, válido até 03/03/2027. Para a RCE com
