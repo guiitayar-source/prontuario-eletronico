@@ -246,7 +246,7 @@ export function RcePanel({ docs }: { docs: DocumentsController }) {
           current={current}
           n={1}
           title={`Dados da ${name.short}`}
-          detail={active ? 'Conteúdo fixado para esta emissão.' : `Campos da seção “${name.full} eletrônica” acima.`}
+          detail={active ? 'Conteúdo fixado para esta emissão.' : `Campos de “Dados da ${name.short} eletrônica”, acima.`}
         >
           {notification && !active && (
             <p className="rce-step-note">

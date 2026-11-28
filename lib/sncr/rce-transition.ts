@@ -9,7 +9,7 @@ import { rcePdf } from './rce-pdf.ts';
 export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
   if (!doc.rce_fields)
     throw new Error(
-      'RCE eletrônica: preencha os campos de “Receita de Controle Especial eletrônica”, abaixo do texto da receita (CRM/UF, medicamento, concentração, forma farmacêutica, quantidade e posologia; um medicamento por receita). O texto livre não vai para o modelo oficial.',
+      'RCE eletrônica: preencha os campos de “Dados da RCE eletrônica”, abaixo do texto da receita (CRM/UF, medicamento, concentração, forma farmacêutica, quantidade e posologia; um medicamento por receita). O texto livre não vai para o modelo oficial.',
     );
   const f = validateRceFields(doc.rce_fields);
   const cpf = (doc.patient_cpf || '').replace(/\D/g, '');
