@@ -9,6 +9,7 @@ import {
 } from 'pdf-lib';
 import QRCode from 'qrcode';
 import {
+  allSnapshotMedicines,
   numberedLabels,
   snapshotCategory,
   validateRceSnapshot,
@@ -152,10 +153,17 @@ export async function rcePdf(
   }
   const L = numberedTemplates[category].layout;
   const P = L.prescription;
-  const dosage = lines(s.medicine.dosage, P.width, 9, font);
-  const chunks = Array.from({ length: Math.ceil(dosage.length / 12) }, (_, i) =>
-    dosage.slice(i * 12, (i + 1) * 12),
-  );
+  // O modelo oficial tem um quadro de medicamento: cada medicamento ocupa a(s) sua(s)
+  // página(s) do mesmo modelo, com o mesmo número e uma só assinatura no arquivo.
+  const medicines = allSnapshotMedicines(s);
+  const chunks = medicines.flatMap((medicine, item) => {
+    const dosage = lines(medicine.dosage, P.width, 9, font);
+    return Array.from({ length: Math.ceil(dosage.length / 12) }, (_, i) => ({
+      medicine,
+      item,
+      part: dosage.slice(i * 12, (i + 1) * 12),
+    }));
+  });
   if (chunks.length > 12)
     throw new Error(
       'Posologia extensa demais. Revise ou divida em novas receitas.',
@@ -170,7 +178,7 @@ export async function rcePdf(
       width: 200,
     }),
   );
-  for (const [index, part] of chunks.entries()) {
+  for (const [index, { medicine, item, part }] of chunks.entries()) {
     const [page] = await result.copyPages(template, [0]);
     result.addPage(page);
     // The official file's crop starts at y=7.83, rather than zero. Include
@@ -215,12 +223,12 @@ export async function rcePdf(
     field(s.patient.identifier, 307 + Pt.dx, 208 + Pt.dy, 246, 1);
     field(s.patient.address, 307 + Pt.dx, 249 + Pt.dy, 246, 4, 8);
     // Values sit on the label's baseline; a long name goes below its label.
-    if (font.widthOfTextAtSize(s.medicine.name, 10) <= narrow(270))
-      field(s.medicine.name, 285 + P.dx, 379 + P.dy, narrow(270), 1, 10);
-    else field(s.medicine.name, 36 + P.dx, 394 + P.dy, P.width, 1, 8);
-    field(s.medicine.concentration, 145 + P.dx, 410 + P.dy, narrow(410), 1, 10);
-    field(s.medicine.pharmaceuticalForm, 181 + P.dx, 440 + P.dy, narrow(375), 1, 10);
-    field(s.medicine.quantity, 125 + P.dx, 470 + P.dy, narrow(430), 1, 10);
+    if (font.widthOfTextAtSize(medicine.name, 10) <= narrow(270))
+      field(medicine.name, 285 + P.dx, 379 + P.dy, narrow(270), 1, 10);
+    else field(medicine.name, 36 + P.dx, 394 + P.dy, P.width, 1, 8);
+    field(medicine.concentration, 145 + P.dx, 410 + P.dy, narrow(410), 1, 10);
+    field(medicine.pharmaceuticalForm, 181 + P.dx, 440 + P.dy, narrow(375), 1, 10);
+    field(medicine.quantity, 125 + P.dx, 470 + P.dy, narrow(430), 1, 10);
     part.forEach((line, i) =>
       page.drawText(line, {
         x: 36 + P.dx,
@@ -272,8 +280,20 @@ export async function rcePdf(
           rotate: degrees(35),
         },
       );
-    else if (chunks.length > 1)
-      field(`Página ${index + 1}/${chunks.length}`, L.qr.boxX, L.qr.boxTop - 7, 76, 1, 7);
+    if (chunks.length > 1)
+      field(
+        [
+          medicines.length > 1 ? `Medicamento ${item + 1}/${medicines.length}` : '',
+          `Página ${index + 1}/${chunks.length}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        L.qr.boxX,
+        L.qr.boxTop - 18,
+        76,
+        2,
+        7,
+      );
   }
   result.setTitle(
     training ? `${label} de teste - sem validade para dispensação` : label,

@@ -23,6 +23,7 @@ import {
   numberedLabels,
   validateRceFields,
   validateRceSnapshot,
+  snapshotMedicines,
   type NumberedCategory,
   type RceSnapshot,
 } from './rce.ts';
@@ -322,13 +323,7 @@ export const rce = handle(async (request, ctx) => {
           address: profile.letterhead_address,
           phone: profile.letterhead_phone,
         },
-        medicine: {
-          name: f.medicine,
-          concentration: f.concentration,
-          pharmaceuticalForm: f.pharmaceuticalForm,
-          quantity: f.quantity,
-          dosage: f.dosage,
-        },
+        ...snapshotMedicines(f),
         platform: process.env.SNCR_PLATFORM_NAME || 'PsyWrite',
       });
       // Check layout before consuming a number; this synthetic value is never

@@ -3,13 +3,13 @@
 // certificado ICP-Brasil (RDC 1.000/2025, art. 8º). Campos da Portaria 344, art. 55, na redação
 // da RDC 1.000: emitente com endereço completo e telefone; paciente com nome e CPF (ou passaporte).
 import type { ClinicalDocument } from '../document-fields.ts';
-import { validateRceFields, validateRceSnapshot, type RceSnapshot } from './rce.ts';
+import { snapshotMedicines, validateRceFields, validateRceSnapshot, type RceSnapshot } from './rce.ts';
 import { rcePdf } from './rce-pdf.ts';
 
 export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
   if (!doc.rce_fields)
     throw new Error(
-      'RCE eletrônica: preencha os campos de “Dados da RCE eletrônica”, abaixo do texto da receita (CRM/UF, medicamento, concentração, forma farmacêutica, quantidade e posologia; um medicamento por receita). O texto livre não vai para o modelo oficial.',
+      'RCE eletrônica: preencha os campos de “Dados da RCE eletrônica”, abaixo do texto da receita (CRM/UF e, para cada medicamento, nome, concentração, forma farmacêutica, quantidade e posologia; até 3 por receita). O texto livre não vai para o modelo oficial.',
     );
   const f = validateRceFields(doc.rce_fields);
   const cpf = (doc.patient_cpf || '').replace(/\D/g, '');
@@ -47,13 +47,7 @@ export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
       address: doc.letterhead_address,
       phone: doc.letterhead_phone,
     },
-    medicine: {
-      name: f.medicine,
-      concentration: f.concentration,
-      pharmaceuticalForm: f.pharmaceuticalForm,
-      quantity: f.quantity,
-      dosage: f.dosage,
-    },
+    ...snapshotMedicines(f),
     platform: process.env.SNCR_PLATFORM_NAME || 'PsyWrite',
   });
 }

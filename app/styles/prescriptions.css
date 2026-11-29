@@ -422,6 +422,15 @@
   text-transform: uppercase;
   color: var(--text-subtle);
 }
+.rce-field-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rce-add-medicine {
+  justify-self: start;
+}
 .rce-field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -186,6 +186,13 @@ alteração de configuração, migração remota ou liberação de emissão real
 > (passo a passo do `RcePanel`). A segunda fica desabilitada enquanto `SNCR_ENVIRONMENT` não está
 > definido. Os campos do modelo oficial ficam sempre à vista, porque os dois caminhos os usam.
 > Teste de tela: `tests/browser/prescriptions.spec.ts`.
+>
+> **Até 3 medicamentos por RCE (29/11/2026).** Limite de 3 substâncias por receita segundo o CFM
+> (prescricaoeletronica.cfm.org.br/rdc-1000.html), por remissão à Portaria 344/98 (RDC 1.000,
+> art. 20). O modelo oficial tem um quadro de medicamento: cada medicamento ocupa a(s) sua(s)
+> página(s) do mesmo modelo, com o mesmo número e uma só assinatura (rodapé "Medicamento k/n").
+> O 2º e o 3º ficam em `rce_fields.extra` e `snapshot.additionalMedicines`; RCE de um medicamento
+> mantém o snapshot e o hash de antes. Notificações A e B seguem com uma substância.
 
 ## 4B. Notificações de Receita A e B eletrônicas (11/11/2026)
 

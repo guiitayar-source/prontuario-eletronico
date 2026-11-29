@@ -80,7 +80,7 @@ export function DocumentEditor({
       validateRceFields(d!.rce_fields || emptyRceFields());
       return '';
     } catch (err) {
-      return `Antes de assinar, preencha os campos de “Dados da RCE eletrônica”, logo abaixo do texto. ${(err as Error).message} O texto livre não vai para o modelo oficial da Anvisa, que tem um medicamento por receita.`;
+      return `Antes de assinar, preencha os campos de “Dados da RCE eletrônica”, logo abaixo do texto. ${(err as Error).message} O texto livre não vai para o modelo oficial da Anvisa.`;
     }
   }
   const rceProblem = rceSignProblem?.id === d.id ? rceSignProblem.message : '';
@@ -416,7 +416,7 @@ export function DocumentEditor({
             <h3>Dados da {numberedName.short} eletrônica</h3>
             <p className="rce-flow-note">
               {isRce &&
-                'A receita assinada sai no modelo oficial da Anvisa com estes campos, e não com o texto acima. Para dois medicamentos, faça duas receitas. '}
+                'A receita assinada sai no modelo oficial da Anvisa com estes campos, e não com o texto acima. Até 3 medicamentos por receita: cada um ocupa uma página do modelo, com o mesmo número e uma só assinatura. '}
               O CPF e o endereço do paciente vêm do cadastro; o endereço e o telefone do consultório,
               dos seus dados profissionais.
               {!isRce &&

@@ -53,3 +53,18 @@ test('RCE com SNCR ligado: com numeração mostra o passo a passo no lugar do bo
   await page.getByRole('radio', { name: /^Sem numeração/ }).check();
   await expect(page.getByRole('button', { name: /Assinar sem numeração/ })).toBeVisible();
 });
+
+test('RCE aceita até 3 medicamentos e permite remover os adicionados', async ({ page }) => {
+  await openNewRce(page);
+  const add = page.getByRole('button', { name: /Adicionar medicamento/ });
+  await expect(add).toHaveText('Adicionar medicamento (1/3)');
+  await add.click();
+  await page.getByRole('group', { name: 'Medicamento 2' }).getByLabel('Nome').fill('Serenata');
+  await add.click();
+  await expect(page.getByRole('group', { name: 'Medicamento 3' })).toBeVisible();
+  await expect(add).toHaveCount(0);
+  await page.getByRole('group', { name: 'Medicamento 3' }).getByRole('button', { name: 'Remover' }).click();
+  await expect(page.getByRole('group', { name: 'Medicamento 3' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Medicamento 2' }).getByLabel('Nome')).toHaveValue('Serenata');
+  await expect(add).toHaveText('Adicionar medicamento (2/3)');
+});
