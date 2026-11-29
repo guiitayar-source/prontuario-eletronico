@@ -105,13 +105,33 @@ export function rceConsultUrl(
     return `https://sncr.anvisa.gov.br/receita/consultar?numero=${encodeURIComponent(number)}`;
   return ITI_VALIDATOR_URL;
 }
+// Sem número SNCR, o QR abre a conferência do PsyWrite (dados e original assinado) quando ela
+// está configurada; com número, segue para o SNCR, como nas demais plataformas integradas.
+export const rceQrUrl = (
+  environment: 'hmg' | 'prd' | 'transition',
+  number: string | null,
+  verifyUrl?: string | null,
+) => (environment === 'transition' && verifyUrl ? verifyUrl : rceConsultUrl(environment, number));
+/** Texto do quadro "Esta prescrição pode ser verificada em:" do modelo oficial. */
+export function rceVerifyLine(environment: 'hmg' | 'prd' | 'transition', verifyUrl?: string | null) {
+  if (environment === 'hmg') return 'Consulta de teste: sncr-treinamento.anvisa.gov.br';
+  if (verifyUrl) return verifyUrl.replace(/^https?:\/\//, '');
+  return environment === 'prd'
+    ? 'Verifique a numeração em sncr.anvisa.gov.br e a assinatura em validar.iti.gov.br'
+    : 'Verifique a assinatura digital em validar.iti.gov.br';
+}
 export async function rcePdf(
   snapshot: RceSnapshot,
   number: string | null,
   issuedAt: Date,
   environment: 'hmg' | 'prd' | 'transition',
-  templateBytes?: Uint8Array,
+  options: {
+    templateBytes?: Uint8Array;
+    /** Página de conferência do PsyWrite (lib/prescription-verification.ts), se configurada. */
+    verifyUrl?: string | null;
+  } = {},
 ) {
+  const { templateBytes, verifyUrl } = options;
   const s = validateRceSnapshot(snapshot);
   const category = snapshotCategory(s);
   const label = numberedLabels[category].full;
@@ -170,7 +190,7 @@ export async function rcePdf(
     );
   // Treinamento e produção usam o portal de cada ambiente (docs/SNCR.md). Sem número SNCR,
   // a conferência disponível é a da assinatura no ITI (RDC 1.000/2025, art. 13, I).
-  const consultUrl = rceConsultUrl(environment, number);
+  const consultUrl = rceQrUrl(environment, number, verifyUrl);
   const qr = await result.embedPng(
     await QRCode.toBuffer(consultUrl, {
       errorCorrectionLevel: 'M',
@@ -256,11 +276,7 @@ export async function rcePdf(
       7,
     );
     field(
-      training
-        ? 'Consulta de teste: sncr-treinamento.anvisa.gov.br'
-        : environment === 'prd'
-          ? 'Verifique a numeração em sncr.anvisa.gov.br e a assinatura em validar.iti.gov.br'
-          : 'Verifique a assinatura digital em validar.iti.gov.br',
+      rceVerifyLine(environment, verifyUrl),
       26 + F.dx,
       780 + F.dy,
       F.width,

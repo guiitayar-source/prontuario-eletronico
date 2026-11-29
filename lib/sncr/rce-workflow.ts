@@ -6,6 +6,7 @@ import type {
   SignatureResult,
 } from '../signature/types.ts';
 import { rcePdf } from './rce-pdf.ts';
+import { verificationUrl } from '../prescription-verification.ts';
 import { numberedLabels, snapshotCategory, type RceSnapshot } from './rce.ts';
 
 export const sha256 = (bytes: Uint8Array | string) =>
@@ -160,12 +161,9 @@ export async function signRce(params: {
       if (signer.cpf !== e.snapshot.prescriber.cpf)
         throw new Error('O certificado não pertence ao prescritor desta receita.');
       const issuedAt = (params.now || (() => new Date()))();
-      const unsigned = await rcePdf(
-        e.snapshot,
-        e.number,
-        issuedAt,
-        e.environment,
-      );
+      const unsigned = await rcePdf(e.snapshot, e.number, issuedAt, e.environment, {
+        verifyUrl: e.environment === 'prd' ? verificationUrl(e.document_id) : null,
+      });
       prepared = await padesService.preparePdfForSignature(unsigned, {
         signerName: e.snapshot.prescriber.name,
         doctorCrm: `${e.snapshot.prescriber.crm}/${e.snapshot.prescriber.uf}`,

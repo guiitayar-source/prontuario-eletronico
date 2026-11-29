@@ -5,6 +5,7 @@
 import type { ClinicalDocument } from '../document-fields.ts';
 import { snapshotMedicines, validateRceFields, validateRceSnapshot, type RceSnapshot } from './rce.ts';
 import { rcePdf } from './rce-pdf.ts';
+import { verificationUrl } from '../prescription-verification.ts';
 
 export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
   if (!doc.rce_fields)
@@ -54,5 +55,7 @@ export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
 
 /** PDF oficial da RCE eletrônica de transição. A data impressa é a data da assinatura (art. 12). */
 export async function rceTransitionPdf(doc: ClinicalDocument, issuedAt: Date) {
-  return rcePdf(rceTransitionSnapshot(doc), null, issuedAt, 'transition');
+  return rcePdf(rceTransitionSnapshot(doc), null, issuedAt, 'transition', {
+    verifyUrl: verificationUrl(doc.id),
+  });
 }

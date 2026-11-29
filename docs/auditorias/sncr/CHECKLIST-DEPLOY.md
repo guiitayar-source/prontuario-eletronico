@@ -194,6 +194,15 @@ alteração de configuração, migração remota ou liberação de emissão real
 > O 2º e o 3º ficam em `rce_fields.extra` e `snapshot.additionalMedicines`; RCE de um medicamento
 > mantém o snapshot e o hash de antes. Notificações A e B seguem com uma substância.
 
+> **QR de conferência para a farmácia (29/11/2026).** A receita da Memed (enviada pelo titular)
+> confirmou o QR do modelo oficial com numeração: `https://sncr.anvisa.gov.br/receita/consultar?numero=<número>`,
+> o mesmo do PsyWrite. A Memed preenche "Esta prescrição pode ser verificada em" com o próprio
+> portal (token da farmácia). O PsyWrite passa a fazer o mesmo com `PSYWRITE_PUBLIC_URL`:
+> `https://<domínio>/r/<id do documento>.<código HMAC>` (lib/prescription-verification.ts), página
+> pública que mostra a receita assinada e entrega o original conferido pelo hash
+> (lib/supabase/public-prescription.ts; cada acesso vai para `audit_events`). Sem numeração, o QR
+> abre essa página; com numeração, o QR segue no SNCR e o link fica no rodapé.
+
 ## 4B. Notificações de Receita A e B eletrônicas (11/11/2026)
 
 Mesmo passo a passo da RCE com numeração (editor › “Colocar numeração da Anvisa”), escolhendo

@@ -29,6 +29,7 @@ import {
 } from './rce.ts';
 import { configuredSncrEnvironment } from './client.ts';
 import { rcePdf } from './rce-pdf.ts';
+import { verificationUrl } from '../prescription-verification.ts';
 import { rceRepository } from './rce-repository.ts';
 import {
   originalRce,
@@ -229,7 +230,9 @@ export const rce = handle(async (request, ctx) => {
     const file = fileStem(e.snapshot.category);
     if (action === 'preview')
       return pdfResponse(
-        await rcePdf(e.snapshot, e.number, new Date(), e.environment),
+        await rcePdf(e.snapshot, e.number, new Date(), e.environment, {
+          verifyUrl: e.environment === 'prd' ? verificationUrl(e.document_id) : null,
+        }),
         e.environment === 'hmg' ? `${file}-previa-teste.pdf` : `${file}-previa.pdf`,
       );
     if (action === 'original') {
