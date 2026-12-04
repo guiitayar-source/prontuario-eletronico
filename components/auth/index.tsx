@@ -24,6 +24,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     setPassword,
     confirmPassword,
     setConfirmPassword,
+    mfaRequired,
+    mfaCode,
+    setMfaCode,
     error,
     message,
     firstAccess,
@@ -52,6 +55,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         setPassword={setPassword}
         confirmPassword={confirmPassword}
         setConfirmPassword={setConfirmPassword}
+        mfaRequired={mfaRequired}
+        mfaCode={mfaCode}
+        setMfaCode={setMfaCode}
         error={error}
         message={message}
         busy={busy}

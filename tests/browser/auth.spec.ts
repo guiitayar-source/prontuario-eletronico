@@ -17,7 +17,26 @@ type Call = {
   search: URLSearchParams;
   body: Record<string, unknown> | null;
 };
-type Failure = 'password' | 'recover' | 'user' | 'verify' | 'pkce' | 'logout' | 'members';
+type Failure =
+  | 'password'
+  | 'recover'
+  | 'user'
+  | 'verify'
+  | 'pkce'
+  | 'logout'
+  | 'members'
+  | 'mfa';
+const factorId = 'dddddddd-0000-4000-8000-000000000001';
+/** Nível de garantia (`aal`) gravado no token sintético. */
+const aalOf = (token: string) =>
+  JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal as string;
+/** Troca o nível de garantia (`aal`) gravado no token sintético. */
+function withAal(token: string, aal: string) {
+  const [head, claims, sig] = token.split('.');
+  const payload = JSON.parse(Buffer.from(claims, 'base64url').toString());
+  const changed = Buffer.from(JSON.stringify({ ...payload, aal })).toString('base64url');
+  return [head, changed, sig].join('.');
+}
 
 /** Supabase sintético que guarda o que a tela pediu. `signedIn` começa com a sessão guardada. */
 async function mockAuth(
@@ -25,10 +44,17 @@ async function mockAuth(
   {
     signedIn = false,
     metadata = {},
-  }: { signedIn?: boolean; metadata?: Record<string, unknown> } = {},
+    mfa = false,
+  }: { signedIn?: boolean; metadata?: Record<string, unknown>; mfa?: boolean } = {},
 ) {
   const api = await mockApi(page, 'owner', false);
   const session = syntheticSession(metadata);
+  // Conta com autenticador confirmado e sessão vinda do link de e-mail (aal1).
+  const factors: unknown[] = mfa
+    ? [{ id: factorId, factor_type: 'totp', status: 'verified', friendly_name: 'Sintético' }]
+    : [];
+  session.user.factors = factors as never[];
+  if (mfa) session.access_token = withAal(session.access_token, 'aal1');
   if (signedIn)
     await page.addInitScript(
       (value) => localStorage.setItem('sb-127-auth-token', JSON.stringify(value)),
@@ -80,8 +106,26 @@ async function mockAuth(
       return state.fail.has('logout')
         ? refuse(route, 500, 'Falha sintética ao sair.')
         : route.fulfill({ status: 204, body: '' });
+    if (path === `/auth/v1/factors/${factorId}/challenge`)
+      return route.fulfill({
+        json: { id: 'challenge-sintetico', type: 'totp', expires_at: 9999999999 },
+      });
+    if (path === `/auth/v1/factors/${factorId}/verify`) {
+      if (state.fail.has('mfa'))
+        return refuse(route, 422, 'Invalid TOTP code entered', 'mfa_verification_failed');
+      state.session.access_token = withAal(state.session.access_token, 'aal2');
+      return route.fulfill({ json: state.session });
+    }
     if (path === '/auth/v1/user') {
       if (request.method() === 'PUT') {
+        // Como o Supabase: com MFA, trocar a senha exige sessão aal2.
+        if (factors.length && aalOf(state.session.access_token) !== 'aal2')
+          return refuse(
+            route,
+            401,
+            'AAL2 session is required to update email or password when MFA is enabled.',
+            'insufficient_aal',
+          );
         if (state.fail.has('user'))
           return refuse(route, 422, 'Falha sintética ao salvar a senha.');
         state.session.user.user_metadata = {
@@ -518,4 +562,51 @@ test('falha do servidor ao sair: o navegador sai mesmo assim e a entrada mostra 
   expect(calls(state, '/auth/v1/logout')).toHaveLength(1);
   // Comportamento atual (anotado em docs/REFATORACAO.md): o pareamento de captura não é apagado.
   expect(await page.evaluate(() => sessionStorage.getItem('capture-desktop'))).toBe('{}');
+});
+
+test('recuperação com MFA: pede o código do autenticador, confirma e só então salva a senha', async ({
+  page,
+}) => {
+  const state = await mockAuth(page, { signedIn: true, mfa: true });
+  await page.goto('/?type=recovery');
+  await expect(heading(page)).toHaveText('Definir nova senha');
+  const code = page.getByLabel('Código do aplicativo autenticador', { exact: true });
+  await expect(code).toBeVisible();
+
+  await newPassword(page).fill(goodPassword);
+  await repeatPassword(page).fill(goodPassword);
+  const save = button(page, 'Salvar senha e entrar');
+  // Sem os 6 dígitos o botão não libera; letras são descartadas.
+  await code.fill('12a34');
+  await expect(code).toHaveValue('1234');
+  await expect(save).toBeDisabled();
+
+  state.fail.add('mfa');
+  await code.fill('123456');
+  await save.click();
+  await expect(cardAlert(page)).toHaveText(
+    'Código não confirmado. Confira o relógio do celular e tente um código novo.',
+  );
+  await expect(code).toHaveValue('');
+  expect(calls(state, '/auth/v1/user', 'PUT')).toHaveLength(0);
+
+  state.fail.delete('mfa');
+  await code.fill('654321');
+  await save.click();
+  await expectApp(page);
+  expect(calls(state, `/auth/v1/factors/${factorId}/verify`).at(-1)!.body).toMatchObject({
+    challenge_id: 'challenge-sintetico',
+    code: '654321',
+  });
+  const update = calls(state, '/auth/v1/user', 'PUT');
+  expect(update).toHaveLength(1);
+  expect(update[0].body).toMatchObject({ password: goodPassword });
+});
+
+test('conta sem MFA não vê o campo de código na recuperação', async ({ page }) => {
+  await mockAuth(page, { signedIn: true });
+  await page.goto('/?type=recovery');
+  await expect(heading(page)).toHaveText('Definir nova senha');
+  await expect(button(page, 'Sair ou entrar com outra conta')).toBeVisible();
+  await expect(page.getByLabel('Código do aplicativo autenticador')).toHaveCount(0);
 });
