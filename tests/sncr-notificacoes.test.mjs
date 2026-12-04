@@ -201,7 +201,7 @@ test('numeração de notificação segue no formato publicado (14 dígitos)', ()
 });
 
 test('A e B não assinam pelo botão comum: só pelo passo a passo numerado', () => {
-  assert.match(prescriptionSigningBlock('NRA'), /Colocar numeração da Anvisa/);
+  assert.match(prescriptionSigningBlock('NRA'), /passo a passo “com numeração SNCR”/);
   assert.match(prescriptionSigningBlock('NRB'), /talonário físico/);
   assert.match(prescriptionSigningBlock('NRB2'), /ainda não está disponível/);
 });

@@ -181,6 +181,28 @@ não é parte da aplicação nem evidência de homologação ou de emissão real
 Essas verificações locais não garantem estabilidade em produção. Não houve novo teste externo,
 alteração de configuração, migração remota ou liberação de emissão real nesta mudança.
 
+> **Atualização de 28/11/2026:** o botão “Colocar numeração da Anvisa” saiu. A RCE mostra duas
+> opções lado a lado, “Sem numeração” (padrão; assina pelo rodapé) e “Com numeração SNCR”
+> (passo a passo do `RcePanel`). A segunda fica desabilitada enquanto `SNCR_ENVIRONMENT` não está
+> definido. Os campos do modelo oficial ficam sempre à vista, porque os dois caminhos os usam.
+> Teste de tela: `tests/browser/prescriptions.spec.ts`.
+>
+> **Até 3 medicamentos por RCE (29/11/2026).** Limite de 3 substâncias por receita segundo o CFM
+> (prescricaoeletronica.cfm.org.br/rdc-1000.html), por remissão à Portaria 344/98 (RDC 1.000,
+> art. 20). O modelo oficial tem um quadro de medicamento: cada medicamento ocupa a(s) sua(s)
+> página(s) do mesmo modelo, com o mesmo número e uma só assinatura (rodapé "Medicamento k/n").
+> O 2º e o 3º ficam em `rce_fields.extra` e `snapshot.additionalMedicines`; RCE de um medicamento
+> mantém o snapshot e o hash de antes. Notificações A e B seguem com uma substância.
+
+> **QR de conferência para a farmácia (29/11/2026).** A receita da Memed (enviada pelo titular)
+> confirmou o QR do modelo oficial com numeração: `https://sncr.anvisa.gov.br/receita/consultar?numero=<número>`,
+> o mesmo do PsyWrite. A Memed preenche "Esta prescrição pode ser verificada em" com o próprio
+> portal (token da farmácia). O PsyWrite passa a fazer o mesmo com `PSYWRITE_PUBLIC_URL`:
+> `https://<domínio>/r/<id do documento>.<código HMAC>` (lib/prescription-verification.ts), página
+> pública que mostra a receita assinada e entrega o original conferido pelo hash
+> (lib/supabase/public-prescription.ts; cada acesso vai para `audit_events`). Sem numeração, o QR
+> abre essa página; com numeração, o QR segue no SNCR e o link fica no rodapé.
+
 ## 4B. Notificações de Receita A e B eletrônicas (11/11/2026)
 
 Mesmo passo a passo da RCE com numeração (editor › “Colocar numeração da Anvisa”), escolhendo

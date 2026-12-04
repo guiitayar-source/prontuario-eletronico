@@ -23,11 +23,13 @@ import {
   numberedLabels,
   validateRceFields,
   validateRceSnapshot,
+  snapshotMedicines,
   type NumberedCategory,
   type RceSnapshot,
 } from './rce.ts';
 import { configuredSncrEnvironment } from './client.ts';
 import { rcePdf } from './rce-pdf.ts';
+import { verificationUrl } from '../prescription-verification.ts';
 import { rceRepository } from './rce-repository.ts';
 import {
   originalRce,
@@ -228,7 +230,9 @@ export const rce = handle(async (request, ctx) => {
     const file = fileStem(e.snapshot.category);
     if (action === 'preview')
       return pdfResponse(
-        await rcePdf(e.snapshot, e.number, new Date(), e.environment),
+        await rcePdf(e.snapshot, e.number, new Date(), e.environment, {
+          verifyUrl: e.environment === 'prd' ? verificationUrl(e.document_id) : null,
+        }),
         e.environment === 'hmg' ? `${file}-previa-teste.pdf` : `${file}-previa.pdf`,
       );
     if (action === 'original') {
@@ -322,13 +326,7 @@ export const rce = handle(async (request, ctx) => {
           address: profile.letterhead_address,
           phone: profile.letterhead_phone,
         },
-        medicine: {
-          name: f.medicine,
-          concentration: f.concentration,
-          pharmaceuticalForm: f.pharmaceuticalForm,
-          quantity: f.quantity,
-          dosage: f.dosage,
-        },
+        ...snapshotMedicines(f),
         platform: process.env.SNCR_PLATFORM_NAME || 'PsyWrite',
       });
       // Check layout before consuming a number; this synthetic value is never

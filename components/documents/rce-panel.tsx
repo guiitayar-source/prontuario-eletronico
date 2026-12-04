@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { apiFetch } from '@/lib/supabase/http';
 import {
   emptyRceFields,
+  emptyRceMedicine,
+  RCE_MAX_MEDICINES,
+  type RceFields,
+  type RceMedicineFields,
   numberedCategoryOf,
   numberedLabels,
   numberedStateLabel,
@@ -237,8 +241,8 @@ export function RcePanel({ docs }: { docs: DocumentsController }) {
         <h3>{production ? `${name.short} com numeração SNCR` : `${name.short} com numeração SNCR — teste`}</h3>
         <p>
           {production
-            ? 'Numeração real da Anvisa e assinatura qualificada ICP-Brasil. Uma medicação por receita.'
-            : 'Homologação, sem validade para dispensação. Só paciente fictício e uma medicação por receita.'}
+            ? `Numeração real da Anvisa e assinatura qualificada ICP-Brasil. ${notification ? 'Uma substância por notificação.' : `Até ${RCE_MAX_MEDICINES} medicamentos por receita.`}`
+            : `Homologação, sem validade para dispensação. Só paciente fictício; ${notification ? 'uma substância por notificação' : `até ${RCE_MAX_MEDICINES} medicamentos por receita`}.`}
         </p>
       </header>
       <ol className="rce-steps">
@@ -246,7 +250,7 @@ export function RcePanel({ docs }: { docs: DocumentsController }) {
           current={current}
           n={1}
           title={`Dados da ${name.short}`}
-          detail={active ? 'Conteúdo fixado para esta emissão.' : `Campos da seção “${name.full} eletrônica” acima.`}
+          detail={active ? 'Conteúdo fixado para esta emissão.' : `Campos de “Dados da ${name.short} eletrônica”, acima.`}
         >
           {notification && !active && (
             <p className="rce-step-note">
@@ -487,12 +491,35 @@ export function missingForRce(
   return out;
 }
 
-/** Campos do modelo eletrônico oficial da RCE (um medicamento por receita). */
+/** Campos do modelo eletrônico oficial: até 3 medicamentos na RCE, um na notificação. */
 export function RceFieldsEditor({ docs }: { docs: DocumentsController }) {
   const d = docs.draft!;
   const fields = d.rce_fields || emptyRceFields();
-  type Key = keyof typeof fields;
-  const input = (key: Key, label: string, hint?: string) => (
+  const extra = fields.extra || [];
+  const allowMore = numberedCategoryOf(d.prescription_category) === 'RCE';
+  const medicines = [fields, ...extra];
+  const set = (next: RceFields) => docs.setDraft({ ...d, rce_fields: next });
+  function setMedicine(index: number, key: keyof RceMedicineFields, value: string) {
+    if (index === 0) set({ ...fields, [key]: value });
+    else set({ ...fields, extra: extra.map((m, i) => (i === index - 1 ? { ...m, [key]: value } : m)) });
+  }
+  function removeMedicine(index: number) {
+    const rest = extra.filter((_, i) => i !== index - 1);
+    const { extra: _removed, ...base } = fields;
+    set(rest.length ? { ...base, extra: rest } : base);
+  }
+  const input = (index: number, key: keyof RceMedicineFields, label: string, hint?: string) => (
+    <label key={key} className="rce-field">
+      <span>{label}</span>
+      <input
+        value={medicines[index][key]}
+        maxLength={200}
+        placeholder={index === 0 ? hint : undefined}
+        onChange={(event) => setMedicine(index, key, event.target.value)}
+      />
+    </label>
+  );
+  const identity = (key: 'crm' | 'uf' | 'passport', label: string, hint?: string) => (
     <label key={key} className="rce-field">
       <span>{label}</span>
       <input
@@ -500,50 +527,57 @@ export function RceFieldsEditor({ docs }: { docs: DocumentsController }) {
         maxLength={key === 'uf' ? 2 : 200}
         placeholder={hint}
         onChange={(event) =>
-          docs.setDraft({
-            ...d,
-            rce_fields: {
-              ...fields,
-              [key]: key === 'uf' ? event.target.value.toUpperCase() : event.target.value,
-            },
-          })
+          set({ ...fields, [key]: key === 'uf' ? event.target.value.toUpperCase() : event.target.value })
         }
       />
     </label>
   );
   return (
     <div className="rce-fields">
-      <div className="rce-field-group">
-        <h4>Medicamento</h4>
-        <div className="rce-field-row rce-field-row-medicine">
-          {input('medicine', 'Nome', 'Ex.: Donaren')}
-          {input('concentration', 'Concentração', 'Ex.: 50 mg')}
+      {medicines.map((_, index) => (
+        <div key={index} className="rce-field-group" aria-label={`Medicamento ${index + 1}`} role="group">
+          <div className="rce-field-group-head">
+            <h4>{medicines.length > 1 ? `Medicamento ${index + 1}` : 'Medicamento'}</h4>
+            {index > 0 && (
+              <button type="button" className="text-button" onClick={() => removeMedicine(index)}>
+                Remover
+              </button>
+            )}
+          </div>
+          <div className="rce-field-row rce-field-row-medicine">
+            {input(index, 'medicine', 'Nome', 'Ex.: Donaren')}
+            {input(index, 'concentration', 'Concentração', 'Ex.: 50 mg')}
+          </div>
+          <div className="rce-field-row">
+            {input(index, 'pharmaceuticalForm', 'Forma farmacêutica', 'Ex.: Comprimido')}
+            {input(index, 'quantity', 'Quantidade', 'Ex.: 60 (sessenta) comprimidos')}
+          </div>
+          <label className="rce-field">
+            <span>Posologia e orientações</span>
+            <textarea
+              value={medicines[index].dosage}
+              maxLength={10000}
+              placeholder={index === 0 ? 'Ex.: Tomar 1 comprimido à noite.' : undefined}
+              onChange={(event) => setMedicine(index, 'dosage', event.target.value)}
+            />
+          </label>
         </div>
-        <div className="rce-field-row">
-          {input('pharmaceuticalForm', 'Forma farmacêutica', 'Ex.: Comprimido')}
-          {input('quantity', 'Quantidade', 'Ex.: 60 (sessenta) comprimidos')}
-        </div>
-        <label className="rce-field">
-          <span>Posologia e orientações</span>
-          <textarea
-            value={fields.dosage}
-            maxLength={10000}
-            placeholder="Ex.: Tomar 1 comprimido à noite."
-            onChange={(event) =>
-              docs.setDraft({
-                ...d,
-                rce_fields: { ...fields, dosage: event.target.value },
-              })
-            }
-          />
-        </label>
-      </div>
+      ))}
+      {allowMore && medicines.length < RCE_MAX_MEDICINES && (
+        <button
+          type="button"
+          className="secondary rce-add-medicine"
+          onClick={() => set({ ...fields, extra: [...extra, emptyRceMedicine()] })}
+        >
+          Adicionar medicamento ({medicines.length}/{RCE_MAX_MEDICINES})
+        </button>
+      )}
       <div className="rce-field-group">
         <h4>Prescritor e paciente</h4>
         <div className="rce-field-row rce-field-row-crm">
-          {input('crm', 'Seu CRM')}
-          {input('uf', 'UF')}
-          {input('passport', 'Passaporte do paciente', 'Só se o paciente não tiver CPF')}
+          {identity('crm', 'Seu CRM')}
+          {identity('uf', 'UF')}
+          {identity('passport', 'Passaporte do paciente', 'Só se o paciente não tiver CPF')}
         </div>
       </div>
     </div>

@@ -267,13 +267,61 @@
 .rce-disclosure {
   margin: 20px 0;
 }
-.rce-disclosure-toggle {
-  display: inline-flex;
-  gap: 8px;
-  text-align: left;
+/* Escolha da RCE: sem numeração (transição) ou com numeração SNCR. */
+.rce-mode {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
 }
-.rce-disclosure-toggle[aria-expanded='true'] svg:last-child {
-  transform: rotate(180deg);
+.rce-mode legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.rce-mode .rce-mode-option {
+  display: grid;
+  flex-direction: initial;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.rce-mode-option[data-selected='true'] {
+  border-color: var(--accent);
+}
+.rce-mode-option[data-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.rce-mode .rce-mode-option input {
+  grid-row: span 2;
+  width: auto;
+  height: auto;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.rce-mode .rce-mode-option strong {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  color: var(--text-strong);
+}
+.rce-mode .rce-mode-option > span {
+  grid-column: 2;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
 }
 @media (max-width: 1000px) {
   .prescription-layout {
@@ -295,10 +343,6 @@
 @media (max-width: 480px) {
   .modal.prescription-modal {
     padding: 20px 16px;
-  }
-  .rce-disclosure-toggle {
-    width: 100%;
-    font-size: 12px;
   }
 }
 
@@ -377,6 +421,15 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-subtle);
+}
+.rce-field-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rce-add-medicine {
+  justify-self: start;
 }
 .rce-field-row {
   display: grid;

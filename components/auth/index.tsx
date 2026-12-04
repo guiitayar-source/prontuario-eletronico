@@ -2,6 +2,7 @@
 // Porta de entrada do app. Mostra, nesta ordem: carregando a sessão; definir senha (primeiro
 // acesso ou recuperação); entrar; conta sem clínica; e, com tudo certo, o app dentro da
 // checagem de MFA e do plano. A lógica está em use-auth.ts.
+import { usePathname } from 'next/navigation';
 import { MFAGate } from '../mfa';
 import { PlanGate } from '../plan';
 import { Access } from './access';
@@ -11,7 +12,16 @@ import { useAuth } from './use-auth';
 
 export { useAccess } from './access';
 
+// Páginas públicas, sem login: conferência da receita pela farmácia (app/r/[ref]).
+const isPublicPath = (path: string | null) => !!path && path.startsWith('/r/');
+
 export default function AuthGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (isPublicPath(pathname)) return <>{children}</>;
+  return <SignedInGate>{children}</SignedInGate>;
+}
+
+function SignedInGate({ children }: { children: React.ReactNode }) {
   const {
     ready,
     session,
