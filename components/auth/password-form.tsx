@@ -1,6 +1,7 @@
 'use client';
 // Definir senha: primeiro acesso (convite) ou recuperação. Confere enquanto a pessoa digita o
-// mínimo de 12 caracteres e se as duas senhas coincidem.
+// mínimo de 12 caracteres e se as duas senhas coincidem. Em conta com MFA, pede também o código
+// do autenticador (o Supabase só troca a senha depois dele).
 import { Check, AlertCircle, Mail } from 'lucide-react';
 
 export type PasswordFormProps = {
@@ -11,6 +12,10 @@ export type PasswordFormProps = {
   setPassword: (value: string) => void;
   confirmPassword: string;
   setConfirmPassword: (value: string) => void;
+  /** A conta tem MFA e a sessão ainda não confirmou o código. */
+  mfaRequired: boolean;
+  mfaCode: string;
+  setMfaCode: (value: string) => void;
   error: string;
   message: string;
   busy: boolean;
@@ -25,6 +30,9 @@ export function PasswordForm({
   setPassword,
   confirmPassword,
   setConfirmPassword,
+  mfaRequired,
+  mfaCode,
+  setMfaCode,
   error,
   message,
   busy,
@@ -85,6 +93,22 @@ export function PasswordForm({
           />
         </label>
 
+        {mfaRequired && (
+          <label>
+            Código do aplicativo autenticador
+            <input
+              required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              placeholder="6 dígitos"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+        )}
+
         <div className="auth-checklist">
           <div className={`auth-checklist-item ${hasMinLength ? 'valid' : ''}`}>
             <Check size={14} />
@@ -113,7 +137,9 @@ export function PasswordForm({
 
         <button
           className="primary"
-          disabled={busy || !hasMinLength || !hasMatch}
+          disabled={
+            busy || !hasMinLength || !hasMatch || (mfaRequired && mfaCode.length !== 6)
+          }
         >
           {busy ? 'Salvando senha…' : 'Salvar senha e entrar'}
         </button>

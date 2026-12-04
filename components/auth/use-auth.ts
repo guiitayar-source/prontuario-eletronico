@@ -1,6 +1,8 @@
 // Lógica da entrada: lê a sessão do Supabase; trata o que chega no endereço (pareamento do
 // celular, erro, convite, recuperação, ativação, código de acesso); carrega o vínculo com a
 // clínica; entra, define a senha, pede o link de senha e sai. A tela está em index.tsx.
+// Com MFA ativo, o Supabase só troca a senha numa sessão aal2: o link de recuperação entra em
+// aal1, então a tela de senha pede o código do autenticador antes de salvar.
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -22,6 +24,9 @@ export function useAuth() {
   const [message, setMessage] = useState('');
   const [firstAccess, setFirstAccess] = useState(false);
   const [recovery, setRecovery] = useState(false);
+  // Fator TOTP a confirmar antes de salvar a senha (sessão aal1 de conta com MFA); '' se não precisa.
+  const [mfaFactorId, setMfaFactorId] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -174,6 +179,19 @@ export function useAuth() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id, isSettingPassword]);
 
+  // Na tela de senha, descobre se a sessão precisa subir para aal2 antes de salvar.
+  useEffect(() => {
+    if (!session || !isSettingPassword) return;
+    let active = true;
+    void pendingMfaFactor().then((id) => {
+      if (active) setMfaFactorId(id);
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id, isSettingPassword]);
+
   async function handlePasswordSave(event: React.SubmitEvent) {
     event.preventDefault();
     if (password.length < 12) {
@@ -191,6 +209,22 @@ export function useAuth() {
     setMessage('');
     try {
       const db = getSupabaseBrowserClient();
+      if (mfaFactorId) {
+        if (!/^\d{6}$/.test(mfaCode)) {
+          throw new Error('Digite o código de 6 dígitos do aplicativo autenticador.');
+        }
+        const verified = await db.auth.mfa.challengeAndVerify({
+          factorId: mfaFactorId,
+          code: mfaCode,
+        });
+        setMfaCode('');
+        if (verified.error) {
+          throw new Error(
+            'Código não confirmado. Confira o relógio do celular e tente um código novo.',
+          );
+        }
+        setMfaFactorId('');
+      }
       const result = await db.auth.updateUser({
         password,
         data: {
@@ -199,6 +233,16 @@ export function useAuth() {
         },
       });
       if (result.error) {
+        // Sessão ainda aal1 numa conta com MFA (o fator apareceu só agora): pede o código.
+        if (result.error.code === 'insufficient_aal' || /aal2/i.test(result.error.message)) {
+          const factor = await pendingMfaFactor();
+          setMfaFactorId(factor);
+          throw new Error(
+            factor
+              ? 'Por segurança, digite o código do aplicativo autenticador para trocar a senha.'
+              : 'A troca de senha exige a verificação em duas etapas, mas nenhum autenticador foi encontrado nesta conta. Fale com o administrador.',
+          );
+        }
         throw new Error(
           result.error.message ||
             'Não foi possível salvar a senha. Tente novamente.',
@@ -286,6 +330,8 @@ export function useAuth() {
     setClinicId('');
     setFirstAccess(false);
     setRecovery(false);
+    setMfaFactorId('');
+    setMfaCode('');
     setPassword('');
     setConfirmPassword('');
     setError('');
@@ -304,6 +350,9 @@ export function useAuth() {
     setPassword,
     confirmPassword,
     setConfirmPassword,
+    mfaRequired: Boolean(mfaFactorId),
+    mfaCode,
+    setMfaCode,
     error,
     message,
     firstAccess,
@@ -313,4 +362,17 @@ export function useAuth() {
     reset,
     signOut,
   };
+}
+
+/**
+ * Id do fator TOTP que a sessão atual precisa confirmar para chegar a aal2, ou '' se a sessão já
+ * é aal2 ou a conta não tem MFA.
+ */
+async function pendingMfaFactor(): Promise<string> {
+  const db = getSupabaseBrowserClient();
+  const level = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (level.error || level.data.currentLevel === 'aal2' || level.data.nextLevel !== 'aal2')
+    return '';
+  const factors = await db.auth.mfa.listFactors();
+  return factors.data?.totp[0]?.id ?? '';
 }
