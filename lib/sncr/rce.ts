@@ -150,6 +150,63 @@ export function validateRceFields(value: unknown): RceFields {
     ...(extra.length ? { extra } : {}),
   };
 }
+/** O que a RCE eletrônica sem numeração precisa, além do texto. Mesma conferência na tela e no servidor. */
+export type RceReadinessInput = {
+  fields: unknown;
+  patientCpf?: string | null;
+  patientStreet?: string | null;
+  patientNumber?: string | null;
+  patientCity?: string | null;
+  patientState?: string | null;
+  officeAddress?: string | null;
+  officePhone?: string | null;
+};
+/**
+ * Lista tudo o que falta de uma vez (campos da RCE, cadastro do paciente, dados profissionais),
+ * cada item dizendo onde corrigir. Vazia quando a RCE pode ir para a assinatura.
+ */
+export function rceReadinessProblems(input: RceReadinessInput): string[] {
+  const out: string[] = [];
+  const has = (v?: string | null) => !!v?.trim();
+  if (!input.fields)
+    out.push(
+      'preencha os campos de “Dados da RCE eletrônica”, abaixo do texto da receita (CRM/UF e, para cada medicamento, nome, concentração, forma farmacêutica, quantidade e posologia; até 3 por receita). O texto livre não vai para o modelo oficial',
+    );
+  else
+    try {
+      validateRceFields(input.fields);
+    } catch (err) {
+      out.push(`em “Dados da RCE eletrônica”, abaixo do texto: ${(err as Error).message.replace(/\.$/, '')}`);
+    }
+  const passport = (input.fields as { passport?: unknown } | null)?.passport;
+  if (!(input.patientCpf || '').replace(/\D/g, '') && !(typeof passport === 'string' && passport.trim()))
+    out.push('informe o CPF do paciente no cadastro (ou o passaporte, se estrangeiro)');
+  const missingAddress = [
+    !has(input.patientStreet) && 'logradouro',
+    !has(input.patientNumber) && 'número',
+    !has(input.patientCity) && 'cidade',
+    !has(input.patientState) && 'UF',
+  ].filter(Boolean);
+  if (missingAddress.length)
+    out.push(
+      `complete logradouro, número, cidade e UF do paciente no cadastro (falta: ${missingAddress.join(', ')})`,
+    );
+  const missingOffice = [
+    !has(input.officeAddress) && 'endereço',
+    !has(input.officePhone) && 'telefone',
+  ].filter(Boolean);
+  if (missingOffice.length)
+    out.push(
+      `informe endereço completo e telefone do consultório em Ajustes › Meus dados profissionais (falta: ${missingOffice.join(' e ')})`,
+    );
+  return out;
+}
+/** Junta os problemas numa frase só, para a tela e para o erro do servidor. */
+export function rceReadinessMessage(problems: string[]) {
+  if (!problems.length) return '';
+  if (problems.length === 1) return `RCE eletrônica: ${problems[0]}.`;
+  return `RCE eletrônica: antes de assinar, ${problems.map((p, i) => `${i + 1}) ${p}`).join('; ')}.`;
+}
 export function rceClinicalText(fields: RceMedicineFields & { extra?: RceMedicineFields[] }) {
   // Same layout as the handwritten prescriptions: one item line, then the dosage.
   return [fields, ...(fields.extra || [])]

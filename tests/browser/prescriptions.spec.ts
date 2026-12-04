@@ -68,3 +68,14 @@ test('RCE aceita até 3 medicamentos e permite remover os adicionados', async ({
   await expect(page.getByRole('group', { name: 'Medicamento 2' }).getByLabel('Nome')).toHaveValue('Serenata');
   await expect(add).toHaveText('Adicionar medicamento (2/3)');
 });
+
+test('RCE sem numeração: antes do Bird ID, lista tudo o que falta e onde corrigir', async ({ page }) => {
+  await openNewRce(page);
+  await page.getByRole('button', { name: /Assinar sem numeração/ }).click();
+  // Paciente sintético sem CPF nem endereço; profissional sem endereço e telefone do consultório.
+  const problem = page.getByText(/^RCE eletrônica: antes de assinar, 1\)/);
+  await expect(problem).toBeVisible();
+  await expect(problem).toContainText('Dados da RCE eletrônica');
+  await expect(problem).toContainText('CPF do paciente no cadastro');
+  await expect(problem).toContainText('Ajustes › Meus dados profissionais (falta: endereço e telefone)');
+});

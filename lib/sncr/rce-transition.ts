@@ -3,30 +3,37 @@
 // certificado ICP-Brasil (RDC 1.000/2025, art. 8º). Campos da Portaria 344, art. 55, na redação
 // da RDC 1.000: emitente com endereço completo e telefone; paciente com nome e CPF (ou passaporte).
 import type { ClinicalDocument } from '../document-fields.ts';
-import { snapshotMedicines, validateRceFields, validateRceSnapshot, type RceSnapshot } from './rce.ts';
+import {
+  rceReadinessMessage,
+  rceReadinessProblems,
+  snapshotMedicines,
+  validateRceFields,
+  validateRceSnapshot,
+  type RceSnapshot,
+} from './rce.ts';
 import { rcePdf } from './rce-pdf.ts';
 import { verificationUrl } from '../prescription-verification.ts';
 
 export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
-  if (!doc.rce_fields)
-    throw new Error(
-      'RCE eletrônica: preencha os campos de “Dados da RCE eletrônica”, abaixo do texto da receita (CRM/UF e, para cada medicamento, nome, concentração, forma farmacêutica, quantidade e posologia; até 3 por receita). O texto livre não vai para o modelo oficial.',
-    );
+  // Tudo o que falta sai numa mensagem só, cada item dizendo onde corrigir.
+  const problem = rceReadinessMessage(
+    rceReadinessProblems({
+      fields: doc.rce_fields,
+      patientCpf: doc.patient_cpf,
+      patientStreet: doc.patient_address,
+      patientNumber: doc.patient_address_number,
+      patientCity: doc.patient_city,
+      patientState: doc.patient_state,
+      officeAddress: doc.letterhead_address,
+      officePhone: doc.letterhead_phone,
+    }),
+  );
+  if (problem) throw new Error(problem);
   const f = validateRceFields(doc.rce_fields);
   const cpf = (doc.patient_cpf || '').replace(/\D/g, '');
-  const identifier = cpf || (f.passport ? `Passaporte ${f.passport}` : '');
-  if (!identifier)
-    throw new Error(
-      'RCE eletrônica: informe o CPF do paciente no cadastro (ou o passaporte, se estrangeiro).',
-    );
-  if (!doc.patient_address || !doc.patient_address_number || !doc.patient_city || !doc.patient_state)
-    throw new Error(
-      'RCE eletrônica: complete logradouro, número, cidade e UF do paciente no cadastro.',
-    );
-  if (!doc.letterhead_address?.trim() || !doc.letterhead_phone?.trim())
-    throw new Error(
-      'RCE eletrônica: informe endereço completo e telefone do consultório nos dados profissionais.',
-    );
+  if (!cpf && !f.passport)
+    throw new Error('RCE eletrônica: confira o passaporte do paciente (só letras, números e hífen).');
+  const identifier = cpf || `Passaporte ${f.passport}`;
   return validateRceSnapshot({
     schema: 1,
     patient: {
@@ -45,8 +52,8 @@ export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
       cpf: doc.prescriber_cpf || '',
       crm: f.crm,
       uf: f.uf,
-      address: doc.letterhead_address,
-      phone: doc.letterhead_phone,
+      address: doc.letterhead_address || '',
+      phone: doc.letterhead_phone || '',
     },
     ...snapshotMedicines(f),
     platform: process.env.SNCR_PLATFORM_NAME || 'PsyWrite',

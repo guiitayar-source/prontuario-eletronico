@@ -22,7 +22,8 @@ import {
   numberedCategoryOf,
   numberedLabels,
   numberedStateLabel,
-  validateRceFields,
+  rceReadinessMessage,
+  rceReadinessProblems,
 } from '@/lib/sncr/rce';
 export function DocumentEditor({
   docs,
@@ -73,15 +74,25 @@ export function DocumentEditor({
     if (isSigned || isSigning || rceLocked) return;
     docs.setDraft({ ...d!, ...fields });
   }
-  /** RCE eletrônica: confere os campos do modelo oficial antes de abrir a assinatura. */
+  /**
+   * RCE eletrônica: antes de abrir a assinatura, confere de uma vez os campos do modelo oficial,
+   * o cadastro do paciente e os dados profissionais (mesma conferência do servidor).
+   */
   function rceFieldsProblem() {
     if (!isRecipe || category !== 'RCE') return '';
-    try {
-      validateRceFields(d!.rce_fields || emptyRceFields());
-      return '';
-    } catch (err) {
-      return `Antes de assinar, preencha os campos de “Dados da RCE eletrônica”, logo abaixo do texto. ${(err as Error).message} O texto livre não vai para o modelo oficial da Anvisa.`;
-    }
+    const p = docs.patient;
+    return rceReadinessMessage(
+      rceReadinessProblems({
+        fields: d!.rce_fields || emptyRceFields(),
+        patientCpf: p?.cpf,
+        patientStreet: p?.street,
+        patientNumber: p?.address_number,
+        patientCity: p?.city,
+        patientState: p?.state,
+        officeAddress: docs.profile.letterhead_address,
+        officePhone: docs.profile.letterhead_phone,
+      }),
+    );
   }
   const rceProblem = rceSignProblem?.id === d.id ? rceSignProblem.message : '';
 
