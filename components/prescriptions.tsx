@@ -8,6 +8,7 @@ import {
   Plus,
   Repeat,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { documentTemplate, type ClinicalDocument } from '@/lib/document-fields';
 import { DocumentEditor, type DocumentsController } from './documents';
@@ -40,8 +41,14 @@ export function PrescriptionWorkspace({
     [error, setError] = useState(''),
     [view, setView] = useState<'history' | 'templates'>('history'),
     [query, setQuery] = useState(''),
-    [draftsOnly, setDraftsOnly] = useState(false);
+    [draftsOnly, setDraftsOnly] = useState(false),
+    // Rascunhos à espera da confirmação de excluir (um item ou o lote listado).
+    [confirmDiscard, setConfirmDiscard] = useState<string[] | null>(null);
   const d = docs.draft;
+  const discardable = (row: ClinicalDocument) =>
+    ['DRAFT', 'SIGNATURE_FAILED'].includes(row.status || 'DRAFT') &&
+    !row.rce_emission &&
+    (!row.author_id || !docs.userId || row.author_id === docs.userId);
   const patientRows = docs.rows.filter((row) => row.kind === 'Receita');
   const draftCount = patientRows.filter(
     (row) => prescriptionState(row) === 'Rascunho',
@@ -56,6 +63,26 @@ export function PrescriptionWorkspace({
         .toLocaleLowerCase('pt-BR')
         .includes(query.trim().toLocaleLowerCase('pt-BR')),
   );
+  // O lote deixa de fora a receita aberta no editor.
+  const bulkIds = draftsOnly
+    ? filteredRows
+        .filter((row) => discardable(row) && row.id !== d?.id)
+        .map((row) => row.id)
+    : [];
+  const bulkPending =
+    !!confirmDiscard &&
+    confirmDiscard.length > 1 &&
+    confirmDiscard.every((id) => bulkIds.includes(id));
+
+  async function discard(ids: string[]) {
+    setError('');
+    try {
+      await docs.discard(ids);
+      setConfirmDiscard(null);
+    } catch (e) {
+      setError((e as Error).message || 'Não foi possível excluir.');
+    }
+  }
 
   async function newPrescription() {
     if (docs.busy || busy) return;
@@ -80,12 +107,19 @@ export function PrescriptionWorkspace({
     }
   }
 
-  function openPrevious(row: ClinicalDocument, repeat: boolean) {
-    if (
-      docs.dirty &&
-      !window.confirm('Descartar as alterações não salvas desta receita?')
-    )
-      return;
+  // Sem window.confirm (alguns navegadores o bloqueiam calados): a receita aberta é salva como
+  // rascunho antes de abrir outra, como em "Nova receita", e pode ser excluída depois.
+  async function openPrevious(row: ClinicalDocument, repeat: boolean) {
+    if (docs.busy || busy) return;
+    setConfirmDiscard(null);
+    if (docs.dirty && d?.status !== 'SIGNED') {
+      setBusy(true);
+      try {
+        if (!(await docs.save())) return;
+      } finally {
+        setBusy(false);
+      }
+    }
     docs.open(row, repeat ? consultationId : undefined, repeat);
   }
 
@@ -174,6 +208,46 @@ export function PrescriptionWorkspace({
                   Rascunhos <span>{draftCount}</span>
                 </button>
               </div>
+              {bulkIds.length > 1 &&
+                (bulkPending ? (
+                  <div
+                    className="prescription-discard-confirm"
+                    role="group"
+                    aria-label="Confirmar exclusão dos rascunhos"
+                  >
+                    <p>
+                      Excluir {bulkIds.length} rascunhos? Eles saem da lista;
+                      receitas assinadas não são afetadas.
+                    </p>
+                    <div className="prescription-discard-actions">
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={docs.busy}
+                        onClick={() => void discard(confirmDiscard!)}
+                      >
+                        Excluir {bulkIds.length}
+                      </button>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setConfirmDiscard(null)}
+                      >
+                        Voltar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="text-button prescription-discard-all"
+                    disabled={docs.busy}
+                    onClick={() => setConfirmDiscard(bulkIds)}
+                  >
+                    <Trash2 size={13} aria-hidden /> Excluir rascunhos listados
+                    ({bulkIds.length})
+                  </button>
+                ))}
             </>
           )}
           {!filteredRows.length && (
@@ -225,7 +299,7 @@ export function PrescriptionWorkspace({
                     type="button"
                     className="text-button prescription-item-primary"
                     disabled={docs.busy || row.id === d?.id}
-                    onClick={() => openPrevious(row, false)}
+                    onClick={() => void openPrevious(row, false)}
                   >
                     {prescriptionState(row) === 'Rascunho'
                       ? 'Continuar'
@@ -236,12 +310,53 @@ export function PrescriptionWorkspace({
                     type="button"
                     className="text-button"
                     disabled={docs.busy}
-                    onClick={() => openPrevious(row, true)}
+                    onClick={() => void openPrevious(row, true)}
                     title="Nova receita com o mesmo texto e a data de hoje"
                   >
                     <Repeat size={13} aria-hidden /> Repetir
                   </button>
+                  {discardable(row) && (
+                    <button
+                      type="button"
+                      className="text-button prescription-item-discard"
+                      disabled={docs.busy}
+                      aria-label={`Excluir rascunho de ${formatDate(row)}`}
+                      onClick={() => setConfirmDiscard([row.id])}
+                    >
+                      <Trash2 size={13} aria-hidden /> Excluir
+                    </button>
+                  )}
                 </div>
+                {confirmDiscard?.length === 1 &&
+                  confirmDiscard[0] === row.id && (
+                    <div
+                      className="prescription-discard-confirm"
+                      role="group"
+                      aria-label="Confirmar exclusão do rascunho"
+                    >
+                      <p>
+                        Excluir este rascunho?
+                        {row.id === d?.id && ' Ele também sai do editor.'}
+                      </p>
+                      <div className="prescription-discard-actions">
+                        <button
+                          type="button"
+                          className="danger"
+                          disabled={docs.busy}
+                          onClick={() => void discard([row.id])}
+                        >
+                          Excluir
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setConfirmDiscard(null)}
+                        >
+                          Voltar
+                        </button>
+                      </div>
+                    </div>
+                  )}
               </li>
             ))}
           </ul>

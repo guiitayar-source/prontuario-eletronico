@@ -156,7 +156,7 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
         },
       });
     }
-    const rows = check(
+    const all = check(
         await db
           .from('clinical_documents')
           .select('*')
@@ -164,6 +164,12 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
           .eq('patient_id', pid)
           .order('updated_at', { ascending: false }),
       );
+    // Rascunhos excluídos continuam no banco (e na auditoria); só saem da lista.
+    const discards = await db.from('document_discards').select('document_id').eq('clinic_id', clinic)
+      .in('document_id', all.map(r => r.id));
+    if (discards.error && !['42P01', 'PGRST205'].includes(discards.error.code)) check(discards);
+    const hidden = new Set((discards.data || []).map(r => r.document_id));
+    const rows = all.filter(r => !hidden.has(r.id));
     const electronic = await adminClient().from('sncr_rce_emissions').select('id,document_id,state,number,environment')
       .eq('clinic_id', clinic).neq('state', 'CANCELLED').in('document_id', rows.map(r => r.id));
     if (electronic.error && !['42P01', 'PGRST205'].includes(electronic.error.code)) check(electronic);
@@ -171,6 +177,7 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
       documents: rows.map(r => ({ ...r, rce_emission: electronic.data?.find(e => e.document_id === r.id) || null })),
       profile: await profile(),
       templates: await templates(),
+      userId: user,
     });
   }
   writeGuard(request, 'X-Document-Action');
@@ -190,6 +197,16 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
         await db.rpc('document_profile_write', { c: clinic, d: fields }),
       ),
     });
+  }
+  if (action === 'discard') {
+    const b = await jsonBody(request, 16000);
+    const ids = Array.isArray(b.ids) ? b.ids : null;
+    if (!ids || ids.length < 1 || ids.length > 200 || ids.some((id: unknown) => typeof id !== 'string' || !uuid.test(id)))
+      throw new HttpError(422, 'Escolha de 1 a 200 rascunhos.');
+    const discarded = await db.rpc('document_discard', { c: clinic, ids });
+    if (discarded.error && ['42883', 'PGRST202'].includes(discarded.error.code))
+      throw new HttpError(503, 'Excluir rascunhos ainda não está ativo neste banco (falta aplicar a migração).');
+    return json({ discarded: check(discarded) });
   }
   if (action === 'save-template' || action === 'delete-template') {
     const t = await jsonBody(request, 90000);

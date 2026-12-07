@@ -226,6 +226,43 @@
   color: var(--danger);
   padding: 4px 6px;
 }
+.prescription-item-actions .prescription-item-discard {
+  color: var(--danger);
+}
+.prescription-discard-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--danger);
+}
+.prescription-discard-confirm {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.prescription-discard-confirm p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.prescription-discard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.prescription-discard-actions .danger {
+  margin-top: 0; /* anula a margem do .danger genérico */
+  background: var(--danger);
+  color: var(--on-accent);
+  font-size: 12px;
+  padding: 5px 12px;
+}
 .prescription-empty {
   display: grid;
   justify-items: center;

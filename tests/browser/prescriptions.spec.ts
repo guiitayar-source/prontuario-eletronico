@@ -158,3 +158,89 @@ test('assinar pede confirmação na tela (sem caixa do navegador) e mostra o err
   expect(signs).toHaveLength(1);
   expect(dialogs).toBe(0);
 });
+
+test('excluir rascunhos: um a um ou os listados, com confirmação na tela; assinadas ficam', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/sncr/rce**', (r) => r.fulfill({ json: { enabled: false } }));
+  await page.route('**/api/digital-signature/session', (r) => r.fulfill({ json: { active: false } }));
+  const me = '00000000-0000-4000-8000-0000000000aa';
+  const row = (n: number, status: string, author = me) => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    patient_id: patient.id,
+    consultation_id: null,
+    kind: 'Receita',
+    prescription_category: 'RCE',
+    patient_name: patient.name,
+    physician_name: 'Dra. Ficticia',
+    physician_registration: 'CRM/SP 123456',
+    document_date: `2026-12-0${n}`,
+    text: `Substancia ficticia ${n}`,
+    version: 1,
+    status,
+    author_id: author,
+    rce_emission: null,
+  });
+  let rows = [
+    row(1, 'DRAFT'),
+    row(2, 'DRAFT'),
+    row(3, 'DRAFT', '00000000-0000-4000-8000-0000000000bb'),
+    row(4, 'SIGNED'),
+    row(5, 'SIGNATURE_FAILED'),
+  ];
+  const discards: string[][] = [],
+    saves: string[] = [];
+  await page.route('**/api/documents**', (r) => {
+    const req = r.request(),
+      url = new URL(req.url());
+    if (req.method() === 'POST' && url.searchParams.get('action') === 'discard') {
+      const ids = (JSON.parse(req.postData() || '{}') as { ids: string[] }).ids;
+      discards.push(ids);
+      rows = rows.filter((x) => !ids.includes(x.id));
+      return r.fulfill({ json: { discarded: ids.length } });
+    }
+    if (req.method() === 'POST') {
+      const body = JSON.parse(req.postData() || '{}');
+      saves.push(body.id);
+      return r.fulfill({ json: { document: { ...body, version: (body.version || 0) + 1, status: 'DRAFT' } } });
+    }
+    return r.fulfill({ json: { documents: rows, profile: null, templates: [], userId: me } });
+  });
+  let dialogs = 0;
+  page.on('dialog', (d) => {
+    dialogs += 1;
+    void d.dismiss();
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Paciente Sintético/ }).click();
+  await page.getByRole('button', { name: /Nova receita/ }).first().click();
+  const list = page.getByRole('list', { name: 'Lista de receitas salvas' });
+  await expect(list.getByRole('listitem')).toHaveCount(5);
+  // Só os rascunhos (e falhas de assinatura) do próprio autor podem ser excluídos.
+  await expect(list.getByRole('button', { name: /^Excluir rascunho de/ })).toHaveCount(3);
+
+  await list.getByRole('button', { name: 'Excluir rascunho de 05/12/2026' }).click();
+  const one = page.getByRole('group', { name: 'Confirmar exclusão do rascunho' });
+  await one.getByRole('button', { name: 'Voltar' }).click();
+  await expect(one).toHaveCount(0);
+  expect(discards).toHaveLength(0);
+  await list.getByRole('button', { name: 'Excluir rascunho de 05/12/2026' }).click();
+  await one.getByRole('button', { name: 'Excluir' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  expect(discards).toEqual([[row(5, '').id]]);
+
+  await page.getByRole('group', { name: 'Filtrar receitas' }).getByRole('button', { name: /Rascunhos/ }).click();
+  await page.getByRole('button', { name: 'Excluir rascunhos listados (2)' }).click();
+  const many = page.getByRole('group', { name: 'Confirmar exclusão dos rascunhos' });
+  await expect(many).toContainText('Excluir 2 rascunhos?');
+  await many.getByRole('button', { name: 'Excluir 2' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  expect(discards[1]).toEqual([row(1, '').id, row(2, '').id]);
+  await expect(page.getByRole('button', { name: /Excluir rascunhos listados/ })).toHaveCount(0);
+
+  // Abrir outra receita com alterações no editor salva o rascunho, sem caixa do navegador.
+  await page.getByLabel('Texto do documento').fill('Texto sintético alterado');
+  await list.getByRole('button', { name: /Continuar/ }).click();
+  await expect(page.getByLabel('Texto do documento')).toHaveValue('Substancia ficticia 3');
+  expect(saves).toHaveLength(1);
+  expect(dialogs).toBe(0);
+});
