@@ -24,6 +24,7 @@ import {
   validateRceFields,
   validateRceSnapshot,
   snapshotMedicines,
+  withRegistrationCrm,
   type NumberedCategory,
   type RceSnapshot,
 } from './rce.ts';
@@ -290,7 +291,9 @@ export const rce = handle(async (request, ctx) => {
       );
     let snapshot: RceSnapshot;
     try {
-      const f = validateRceFields(doc.rce_fields);
+      const f = validateRceFields(
+        doc.rce_fields ? withRegistrationCrm(doc.rce_fields, doc.physician_registration) : doc.rce_fields,
+      );
       if (
         !patient.street ||
         !patient.address_number ||

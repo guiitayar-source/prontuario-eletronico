@@ -13,8 +13,10 @@ import {
   numberedStateLabel,
   rceClinicalText,
   validateRceFields,
+  withRegistrationCrm,
 } from '@/lib/sncr/rce';
 import type { RceEmission } from '@/lib/sncr/rce-workflow';
+import { rceFieldsFromText } from '@/lib/sncr/rce-text';
 import type { DocumentsController } from './use-documents';
 import type { DocumentProfile } from '@/lib/document-fields';
 
@@ -61,7 +63,7 @@ export function RcePanel({ docs }: { docs: DocumentsController }) {
   const notification = category !== 'RCE';
   const idRef = useRef(''),
     previewRef = useRef('');
-  const fields = d.rce_fields || emptyRceFields();
+  const fields = withRegistrationCrm(d.rce_fields || emptyRceFields(), d.physician_registration);
   const active = e || d.rce_emission;
   function showEmission(emission: RceEmission | null) {
     setEmission(emission);
@@ -494,7 +496,8 @@ export function missingForRce(
 /** Campos do modelo eletrônico oficial: até 3 medicamentos na RCE, um na notificação. */
 export function RceFieldsEditor({ docs }: { docs: DocumentsController }) {
   const d = docs.draft!;
-  const fields = d.rce_fields || emptyRceFields();
+  // CRM e UF em branco aparecem já preenchidos com os dos dados profissionais (“CRM/UF e RQE”).
+  const fields = withRegistrationCrm(d.rce_fields || emptyRceFields(), d.physician_registration);
   const extra = fields.extra || [];
   const allowMore = numberedCategoryOf(d.prescription_category) === 'RCE';
   const medicines = [fields, ...extra];
@@ -532,8 +535,17 @@ export function RceFieldsEditor({ docs }: { docs: DocumentsController }) {
       />
     </label>
   );
+  const fromText = allowMore ? rceFieldsFromText(fields, d.text) : null;
   return (
     <div className="rce-fields">
+      {fromText && (
+        <div className="rce-from-text">
+          <button type="button" className="secondary" onClick={() => set(fromText)}>
+            Preencher com o texto da receita
+          </button>
+          <span className="muted">Lê os itens numerados do texto. Confira os campos depois.</span>
+        </div>
+      )}
       {medicines.map((_, index) => (
         <div key={index} className="rce-field-group" aria-label={`Medicamento ${index + 1}`} role="group">
           <div className="rce-field-group-head">
