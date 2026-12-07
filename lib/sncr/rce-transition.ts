@@ -9,16 +9,21 @@ import {
   snapshotMedicines,
   validateRceFields,
   validateRceSnapshot,
+  withRegistrationCrm,
   type RceSnapshot,
 } from './rce.ts';
 import { rcePdf } from './rce-pdf.ts';
 import { verificationUrl } from '../prescription-verification.ts';
 
 export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
+  // CRM e UF em branco vêm do “CRM/UF e RQE” do documento (dados profissionais).
+  const rceFields = doc.rce_fields
+    ? withRegistrationCrm(doc.rce_fields, doc.physician_registration)
+    : doc.rce_fields;
   // Tudo o que falta sai numa mensagem só, cada item dizendo onde corrigir.
   const problem = rceReadinessMessage(
     rceReadinessProblems({
-      fields: doc.rce_fields,
+      fields: rceFields,
       patientCpf: doc.patient_cpf,
       patientStreet: doc.patient_address,
       patientNumber: doc.patient_address_number,
@@ -29,7 +34,7 @@ export function rceTransitionSnapshot(doc: ClinicalDocument): RceSnapshot {
     }),
   );
   if (problem) throw new Error(problem);
-  const f = validateRceFields(doc.rce_fields);
+  const f = validateRceFields(rceFields);
   const cpf = (doc.patient_cpf || '').replace(/\D/g, '');
   if (!cpf && !f.passport)
     throw new Error('RCE eletrônica: confira o passaporte do paciente (só letras, números e hífen).');

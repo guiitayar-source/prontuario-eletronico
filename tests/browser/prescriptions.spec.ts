@@ -79,3 +79,23 @@ test('RCE sem numeração: antes do Bird ID, lista tudo o que falta e onde corri
   await expect(problem).toContainText('CPF do paciente no cadastro');
   await expect(problem).toContainText('Ajustes › Meus dados profissionais (falta: endereço e telefone)');
 });
+
+test('RCE sem numeração só com o texto livre: preenche os campos do modelo para conferir', async ({ page }) => {
+  await openNewRce(page);
+  await page
+    .getByLabel('Texto do documento')
+    .fill('Via de administração: Uso oral\n\n1) Substancia ficticia 40mg ______30 comp\n01 comp no jantar');
+  await page.getByRole('button', { name: /Assinar sem numeração/ }).click();
+  await expect(page.getByText(/^Preenchi “Dados da RCE eletrônica”/)).toBeVisible();
+  const med = page.getByRole('group', { name: 'Medicamento 1' });
+  await expect(med.getByLabel('Nome')).toHaveValue('Substancia ficticia');
+  await expect(med.getByLabel('Concentração')).toHaveValue('40mg');
+  await expect(med.getByLabel('Forma farmacêutica')).toHaveValue('Comprimido');
+  await expect(med.getByLabel('Quantidade')).toHaveValue('30 (trinta) comprimidos');
+  await expect(med.getByLabel('Posologia e orientações')).toHaveValue('01 comp no jantar');
+  // Segundo clique: os campos do medicamento já não aparecem entre as pendências.
+  await page.getByRole('button', { name: /Assinar sem numeração/ }).click();
+  const problem = page.getByText(/^RCE eletrônica: /);
+  await expect(problem).toBeVisible();
+  await expect(problem).not.toContainText('medicamento');
+});

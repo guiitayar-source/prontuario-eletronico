@@ -1,5 +1,5 @@
 import { validCpf } from '../patient-fields.ts';
-import { validateNumberingInput } from './client.ts';
+import { ufs, validateNumberingInput } from './client.ts';
 
 /** Um medicamento da RCE, como o formulário guarda. */
 export type RceMedicineFields = {
@@ -132,13 +132,18 @@ export const rceMedicines = (f: RceFields): RceMedicineFields[] => [f, ...(f.ext
 export function validateRceFields(value: unknown): RceFields {
   const v = value as RceFields | null;
   if (!v) throw new Error('Preencha a RCE.');
+  let identity;
+  try {
+    identity = validateNumberingInput({
+      category: 'RCE',
+      conselho: 'CRM',
+      documento: typeof v.crm === 'string' ? v.crm.replace(/\D/g, '') : v.crm,
+      uf: typeof v.uf === 'string' ? v.uf.trim().toUpperCase() : v.uf,
+    });
+  } catch {
+    throw new Error('Preencha “Seu CRM” (só os números) e a “UF” do seu conselho.');
+  }
   const extra = validateExtra(v.extra);
-  const identity = validateNumberingInput({
-    category: 'RCE',
-    conselho: 'CRM',
-    documento: v.crm,
-    uf: v.uf,
-  });
   return {
     crm: identity.documento,
     uf: identity.uf,
@@ -150,9 +155,38 @@ export function validateRceFields(value: unknown): RceFields {
     ...(extra.length ? { extra } : {}),
   };
 }
+/**
+ * CRM e UF do texto “CRM/UF e RQE” dos dados profissionais ("CRM/SP 123456 | RQE 1",
+ * "Psiquiatra · CRM 123456/SP"). Nulo quando o texto não traz os dois.
+ */
+export function crmFromRegistration(text: string | null | undefined): { crm: string; uf: string } | null {
+  const t = (text || '').toUpperCase();
+  const ufFirst = t.match(/\bCRM\s*[-/:]?\s*([A-Z]{2})\s*[-/:]?\s*(\d[\d.]*)/);
+  const numberFirst = t.match(/\bCRM\s*[-/:]?\s*(?:N[º°O.]*\s*)?(\d[\d.]*)\s*[-/:]?\s*([A-Z]{2})\b/);
+  const found = ufFirst
+    ? { uf: ufFirst[1], crm: ufFirst[2] }
+    : numberFirst
+      ? { uf: numberFirst[2], crm: numberFirst[1] }
+      : null;
+  if (!found) return null;
+  const crm = found.crm.replace(/\D/g, '');
+  return ufs.has(found.uf) && /^\d{1,15}$/.test(crm) ? { crm, uf: found.uf } : null;
+}
+/** Completa CRM e UF vazios da RCE com os dos dados profissionais; o que foi digitado prevalece. */
+export function withRegistrationCrm<T extends { crm?: string; uf?: string }>(
+  fields: T,
+  registration: string | null | undefined,
+): T {
+  if (fields.crm?.trim() && fields.uf?.trim()) return fields;
+  const found = crmFromRegistration(registration);
+  if (!found) return fields;
+  return { ...fields, crm: fields.crm?.trim() || found.crm, uf: fields.uf?.trim() || found.uf };
+}
 /** O que a RCE eletrônica sem numeração precisa, além do texto. Mesma conferência na tela e no servidor. */
 export type RceReadinessInput = {
   fields: unknown;
+  /** “CRM/UF e RQE” dos dados profissionais: completa CRM e UF vazios. */
+  registration?: string | null;
   patientCpf?: string | null;
   patientStreet?: string | null;
   patientNumber?: string | null;
@@ -174,7 +208,7 @@ export function rceReadinessProblems(input: RceReadinessInput): string[] {
     );
   else
     try {
-      validateRceFields(input.fields);
+      validateRceFields(withRegistrationCrm(input.fields as RceFields, input.registration));
     } catch (err) {
       out.push(`em “Dados da RCE eletrônica”, abaixo do texto: ${(err as Error).message.replace(/\.$/, '')}`);
     }
