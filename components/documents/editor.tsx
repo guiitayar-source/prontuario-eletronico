@@ -41,6 +41,7 @@ export function DocumentEditor({
   // Modo escolhido por receita nesta montagem do editor; padrão: sem numeração.
   const [rceModeFor, setRceModeFor] = useState<{ id: string; mode: 'sem' | 'com' } | null>(null);
   const [rceSignProblem, setRceSignProblem] = useState<{ id: string; message: string } | null>(null);
+  const [confirmSignFor, setConfirmSignFor] = useState<string | null>(null);
   const rceModeName = useId();
   // Validação expirada com a página aberta: revalida direto no mesmo provedor.
   const expiredProvider = isSignatureProviderId(docs.signatureExpired)
@@ -73,6 +74,7 @@ export function DocumentEditor({
 
   function update(fields: Partial<ClinicalDocument>) {
     if (isSigned || isSigning || rceLocked) return;
+    setConfirmSignFor(null);
     docs.setDraft({ ...d!, ...fields });
   }
   /**
@@ -578,12 +580,9 @@ export function DocumentEditor({
                     else setChoosingProvider(true);
                     return;
                   }
-                  const confirmed = window.confirm(
-                    `Revise o conteúdo antes de assinar com seu certificado ${signatureProviderLabel(docs.signatureSession.provider)} ICP-Brasil. Após a assinatura, o documento ficará bloqueado para edição.${isRecipe ? ' Esta receita será assinada pelo fluxo de transição, sem integração com o SNCR.' : ''}`
-                  );
-                  if (confirmed) {
-                    void docs.sign(d.id);
-                  }
+                  // Confirmação na própria tela: o navegador pode bloquear caixas de diálogo do
+                  // site sem avisar, e aí o clique em assinar parecia não fazer nada.
+                  setConfirmSignFor(d.id);
                 }}
               >
                 <Lock size={14} />
@@ -601,10 +600,40 @@ export function DocumentEditor({
           </>
         )}
       </div>
+      {confirmSignFor === d.id && docs.signatureSession && !isSigned && !isSigning && (
+        <div className="sign-confirm" role="group" aria-label="Confirmar assinatura">
+          <p>
+            Revise o conteúdo antes de assinar com seu certificado{' '}
+            {signatureProviderLabel(docs.signatureSession.provider)} ICP-Brasil. Depois da assinatura,{' '}
+            {prescription ? 'a receita' : 'o documento'} fica bloqueado para edição.
+            {isRecipe ? ' Esta receita será assinada pelo fluxo de transição, sem integração com o SNCR.' : ''}
+          </p>
+          <div className="sign-confirm-actions">
+            <button
+              type="button"
+              className="primary"
+              disabled={docs.busy}
+              onClick={() => {
+                setConfirmSignFor(null);
+                void docs.sign(d.id);
+              }}
+            >
+              Assinar agora
+            </button>
+            <button type="button" className="secondary" onClick={() => setConfirmSignFor(null)}>
+              Voltar
+            </button>
+          </div>
+        </div>
+      )}
       {rceProblem && !rceLocked && !isSigned && (
         <p role="alert" className="rce-footer-note">
           {rceProblem}
         </p>
+      )}
+      {docs.error && (
+        // O mesmo erro do topo, aqui embaixo, perto do botão que o causou.
+        <p className="rce-footer-note sign-footer-error">{docs.error}</p>
       )}
       <output
         style={{

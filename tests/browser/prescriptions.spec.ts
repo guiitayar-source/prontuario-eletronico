@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockApi } from './fixtures';
+import { mockApi, patient } from './fixtures';
 
 // RCE: duas formas de emitir, escolhidas na tela. Sem SNCR ligado, só "sem numeração" funciona;
 // com SNCR ligado, "com numeração" troca o botão de assinar pelo passo a passo.
@@ -98,4 +98,63 @@ test('RCE sem numeração só com o texto livre: preenche os campos do modelo pa
   const problem = page.getByText(/^RCE eletrônica: /);
   await expect(problem).toBeVisible();
   await expect(problem).not.toContainText('medicamento');
+});
+
+test('assinar pede confirmação na tela (sem caixa do navegador) e mostra o erro junto ao botão', async ({ page }) => {
+  await mockApi(page);
+  const full = { ...patient, cpf: '11144477735', street: 'Rua Ficticia', address_number: '10', city: 'Cidade', state: 'SP' };
+  await page.route('**/api/patients**', (r) => r.fulfill({ json: { patients: [full], total: 1, patient: full } }));
+  await page.route('**/api/digital-signature/session', (r) =>
+    r.fulfill({
+      json: {
+        active: true,
+        session: { provider: 'birdid', cpf: '000.000.000-00', certificateSubject: 'X', expiresAt: new Date(Date.now() + 3600000).toISOString() },
+      },
+    }),
+  );
+  await page.route('**/api/sncr/rce**', (r) => r.fulfill({ json: { enabled: false } }));
+  const profile = {
+    physician_name: 'Dra. Ficticia',
+    physician_registration: 'CRM/SP 123456 | RQE 1',
+    letterhead_title: '',
+    letterhead_address: 'Rua do Consultorio, 1',
+    letterhead_phone: '(11) 0000-0000',
+    cpf: '11144477735',
+  };
+  let version = 0;
+  await page.route('**/api/documents**', (r) => {
+    const req = r.request();
+    if (req.method() === 'POST') {
+      version += 1;
+      return r.fulfill({ json: { document: { ...JSON.parse(req.postData() || '{}'), version, status: 'DRAFT' } } });
+    }
+    return r.fulfill({ json: { documents: [], profile, templates: [] } });
+  });
+  const signs: string[] = [];
+  await page.route('**/api/digital-signature/sign', (r) => {
+    signs.push(r.request().postData() || '');
+    return r.fulfill({ status: 409, json: { error: 'Erro sintético do servidor.' } });
+  });
+  let dialogs = 0;
+  page.on('dialog', (d) => {
+    dialogs += 1;
+    void d.dismiss();
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Paciente Sintético/ }).click();
+  await page.getByRole('button', { name: /Nova receita/ }).first().click();
+  await page
+    .getByLabel('Texto do documento')
+    .fill('Via de administração: Uso oral\n\n1) Substancia ficticia 40mg ______30 comp\n01 comp no jantar');
+  const sign = page.getByRole('button', { name: /Assinar sem numeração/ });
+  await sign.click(); // preenche os campos do modelo
+  await expect(page.getByRole('group', { name: 'Medicamento 1' }).getByLabel('Nome')).toHaveValue('Substancia ficticia');
+  await sign.click();
+  const confirm = page.getByRole('group', { name: 'Confirmar assinatura' });
+  await expect(confirm).toBeVisible();
+  expect(signs).toHaveLength(0);
+  await confirm.getByRole('button', { name: 'Assinar agora' }).click();
+  await expect(page.locator('.sign-footer-error')).toHaveText('Erro sintético do servidor.');
+  expect(signs).toHaveLength(1);
+  expect(dialogs).toBe(0);
 });
