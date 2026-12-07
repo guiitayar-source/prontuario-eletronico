@@ -681,3 +681,25 @@ p.rce-footer-note {
 .rce-from-text .muted {
   font-size: 0.85rem;
 }
+
+/* Confirmação da assinatura na própria tela, junto ao botão (sem caixa de diálogo do navegador). */
+.sign-confirm {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.sign-confirm p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.sign-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+p.rce-footer-note.sign-footer-error {
+  color: var(--danger, var(--text));
+}
