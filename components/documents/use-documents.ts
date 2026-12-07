@@ -35,7 +35,8 @@ export function useDocuments(patient: Patient, enabled = true) {
     [saved, setSaved] = useState(''),
     [preview, setPreview] = useState(''),
     [signatureNotice, setSignatureNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null),
-    [signingDocId, setSigningDocId] = useState<string | null>(null);
+    [signingDocId, setSigningDocId] = useState<string | null>(null),
+    [userId, setUserId] = useState('');
   const previewRef = useRef(''),
     saving = useRef(false);
 
@@ -154,10 +155,12 @@ export function useDocuments(patient: Patient, enabled = true) {
       documents: ClinicalDocument[];
       profile: DocumentProfile | null;
       templates: PrescriptionTemplate[];
+      userId?: string;
       error?: string;
     };
     if (!r.ok) throw new Error(data.error);
     setRows(data.documents);
+    setUserId(data.userId || '');
     setTemplates(data.templates || []);
     if (data.profile) setProfile(data.profile);
   }
@@ -192,6 +195,31 @@ export function useDocuments(patient: Patient, enabled = true) {
   async function deleteTemplate(id: string) {
     await templateAction('delete-template', { id });
     setTemplates((current) => current.filter((item) => item.id !== id));
+  }
+  // Exclui rascunhos da lista (o banco guarda o documento e registra quem excluiu).
+  async function discard(ids: string[]) {
+    if (!ids.length) return 0;
+    setBusy(true);
+    try {
+      const r = await apiFetch('/api/documents?action=discard', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Document-Action': '1',
+        },
+        body: JSON.stringify({ ids }),
+      });
+      const data = (await r.json()) as { discarded?: number; error?: string };
+      if (!r.ok) throw new Error(data.error);
+      if (draft && ids.includes(draft.id)) {
+        setDraft(null);
+        clearPreview();
+      }
+      await load();
+      return data.discarded ?? 0;
+    } finally {
+      setBusy(false);
+    }
   }
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -408,6 +436,8 @@ export function useDocuments(patient: Patient, enabled = true) {
     templates,
     saveTemplate,
     deleteTemplate,
+    discard,
+    userId,
     draft,
     markRceEmission: (documentId: string, emission: ClinicalDocument['rce_emission']) => {
       clearPreview();
