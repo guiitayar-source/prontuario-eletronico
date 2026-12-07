@@ -670,3 +670,14 @@ p.rce-footer-note {
     grid-template-columns: 1fr;
   }
 }
+
+/* RCE: preencher os campos do modelo oficial a partir do texto livre. */
+.rce-from-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rce-from-text .muted {
+  font-size: 0.85rem;
+}

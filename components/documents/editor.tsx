@@ -25,6 +25,7 @@ import {
   rceReadinessMessage,
   rceReadinessProblems,
 } from '@/lib/sncr/rce';
+import { rceFieldsFromText, rceMedicinesBlank } from '@/lib/sncr/rce-text';
 export function DocumentEditor({
   docs,
   prescription = false,
@@ -84,6 +85,7 @@ export function DocumentEditor({
     return rceReadinessMessage(
       rceReadinessProblems({
         fields: d!.rce_fields || emptyRceFields(),
+        registration: d!.physician_registration,
         patientCpf: p?.cpf,
         patientStreet: p?.street,
         patientNumber: p?.address_number,
@@ -553,6 +555,20 @@ export function DocumentEditor({
                 }}
                 onClick={() => {
                   if (docs.signatureSession && !isSigning) {
+                    // RCE com os campos do modelo em branco: propõe a partir do texto e pede
+                    // conferência antes de assinar (nada vai para o modelo oficial sem revisão).
+                    if (isRce && rceMedicinesBlank(d.rce_fields)) {
+                      const proposed = rceFieldsFromText(d.rce_fields, d.text);
+                      if (proposed) {
+                        update({ rce_fields: proposed });
+                        setRceSignProblem({
+                          id: d.id,
+                          message:
+                            'Preenchi “Dados da RCE eletrônica”, abaixo do texto, com os medicamentos da receita. Confira nome, concentração, forma farmacêutica, quantidade e posologia e clique em “Assinar sem numeração” de novo.',
+                        });
+                        return;
+                      }
+                    }
                     const problem = rceFieldsProblem();
                     setRceSignProblem(problem ? { id: d.id, message: problem } : null);
                     if (problem) return;
