@@ -155,11 +155,6 @@
   font-size: 12px;
   margin-top: 3px;
 }
-.document-ai-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
 .document-ai-box label {
   margin-top: 10px;
 }

@@ -129,7 +129,7 @@ try {
   assert.equal(response.status, 200);
   let payload = await response.json();
   assert.equal(payload.templates.length, 0);
-  assert.ok(payload.models.some((item) => item.id === 'openai-luna'));
+  assert.deepEqual(payload.models.map((item) => item.id), ['openai-luna']);
 
   const templateId = crypto.randomUUID();
   response = await call(doctor, {
@@ -185,7 +185,7 @@ try {
     consultationId,
     kind: 'Relatório',
     documentDate: '2026-09-20',
-    modelId: 'openai-mini',
+    modelId: 'openai-luna',
     instructions: 'Seja objetivo.',
     includeConsultation: true,
     includeClinicalContext: false,
@@ -224,19 +224,21 @@ try {
   assert.equal(response.status, 200, payload.error);
   assert.deepEqual(openAiRequest.reasoning, { effort: 'low' });
 
-  response = await call(doctor, {
-    action: 'generate',
-    patientId: 'synthetic-ai-doc',
-    consultationId: null,
-    kind: 'Relatório',
-    documentDate: '2026-09-20',
-    modelId: 'gemini-flash',
-    instructions: 'Use linguagem concisa.',
-    includeConsultation: false,
-    includeClinicalContext: false,
-    currentText: '',
-  });
-  assert.equal(response.status, 422, 'Gemini não é mais um modelo aceito');
+  for (const modelId of ['openai-mini', 'gemini-flash']) {
+    response = await call(doctor, {
+      action: 'generate',
+      patientId: 'synthetic-ai-doc',
+      consultationId: null,
+      kind: 'Relatório',
+      documentDate: '2026-09-20',
+      modelId,
+      instructions: 'Use linguagem concisa.',
+      includeConsultation: false,
+      includeClinicalContext: false,
+      currentText: '',
+    });
+    assert.equal(response.status, 422, `${modelId} não é mais um modelo aceito`);
+  }
   assert.equal(
     (
       await admin
