@@ -32,6 +32,10 @@ export async function requestOpenAiText({
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new HttpError(503, 'OpenAI não configurada no servidor.');
 
+  const useLowReasoning =
+    model === 'gpt-6-luna' ||
+    model.startsWith('gpt-6-luna-') ||
+    model.includes('gpt-5.6');
   let response: Response;
   try {
     response = await fetch('https://api.openai.com/v1/responses', {
@@ -46,7 +50,7 @@ export async function requestOpenAiText({
         instructions,
         input: prompt,
         max_output_tokens: maxOutputTokens,
-        ...(model.includes('gpt-5.6') ? { reasoning: { effort: 'low' } } : {}),
+        ...(useLowReasoning ? { reasoning: { effort: 'low' } } : {}),
       }),
       signal: AbortSignal.timeout(90_000),
     });

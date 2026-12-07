@@ -17,6 +17,8 @@ assert.match(status.API_URL, /^http:\/\/127\.0\.0\.1:/);
 process.env.NEXT_PUBLIC_SUPABASE_URL = status.API_URL;
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = status.PUBLISHABLE_KEY;
 process.env.OPENAI_API_KEY = 'test-key';
+delete process.env.OPENAI_DOCUMENT_MODEL;
+delete process.env.OPENAI_LUNA_MODEL;
 
 const clientOptions = {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -222,6 +224,7 @@ try {
   });
   payload = await response.json();
   assert.equal(response.status, 200, payload.error);
+  assert.equal(openAiRequest.model, 'gpt-6-luna');
   assert.deepEqual(openAiRequest.reasoning, { effort: 'low' });
 
   for (const modelId of ['openai-mini', 'gemini-flash']) {
