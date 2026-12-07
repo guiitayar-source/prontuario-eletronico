@@ -20,45 +20,19 @@ import {
   writeGuard,
 } from './server.ts';
 
-type Provider = 'openai';
-type ModelId = 'openai-luna' | 'openai-mini';
-type ModelChoice = {
-  provider: Provider;
-  label: string;
-  model: string;
-};
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function models(): Record<ModelId, ModelChoice> {
+function documentModel() {
   return {
-    'openai-luna': {
-      provider: 'openai',
-      label: 'OpenAI · Luna',
-      model:
-        process.env.OPENAI_DOCUMENT_MODEL ||
-        process.env.OPENAI_LUNA_MODEL ||
-        'gpt-5.6-luna',
-    },
-    'openai-mini': {
-      provider: 'openai',
-      label: 'OpenAI · 4o mini',
-      model: 'gpt-4o-mini',
-    },
+    id: 'openai-luna',
+    label: 'OpenAI · Luna',
+    model:
+      process.env.OPENAI_DOCUMENT_MODEL ||
+      process.env.OPENAI_LUNA_MODEL ||
+      'gpt-5.6-luna',
+    configured: isAiProviderConfigured('openai'),
   };
-}
-
-function configured(provider: Provider) {
-  return isAiProviderConfigured(provider);
-}
-
-function availableModels() {
-  return Object.entries(models()).map(([id, choice]) => ({
-    id,
-    label: choice.label,
-    model: choice.model,
-    configured: configured(choice.provider),
-  }));
 }
 
 async function requestBody(request: Request) {
@@ -114,7 +88,7 @@ export const documentAi = handle(
 
     if (request.method === 'GET') {
       return json({
-        models: availableModels(),
+        models: [documentModel()],
         templates: check(
           await db
             .from('document_ai_templates')
@@ -180,16 +154,19 @@ export const documentAi = handle(
       'Texto atual',
     );
     const documentDate = cleanText(data.documentDate ?? '', 10, 'Data do documento');
-    const modelId = data.modelId as ModelId;
-    const choice = models()[modelId];
-    if (!patientId || !documentKinds.includes(kind) || !choice)
+    const choice = documentModel();
+    if (
+      !patientId ||
+      !documentKinds.includes(kind) ||
+      data.modelId !== choice.id
+    )
       throw new HttpError(
         422,
         'Confira o paciente, o documento e o modelo de IA.',
       );
     if (!(kind === 'Receita' && !documentDate) && !/^\d{4}-\d{2}-\d{2}$/.test(documentDate))
       throw new HttpError(422, 'Data do documento inválida.');
-    if (!configured(choice.provider))
+    if (!choice.configured)
       throw new HttpError(
         503,
         `${choice.label} não está configurado no servidor.`,
@@ -301,7 +278,7 @@ ${instructions ? `\nInstruções do médico:\n${hide(instructions)}` : ''}${sect
         c: clinic,
         p: patientId,
         d: {
-          provider: choice.provider,
+          provider: 'openai',
           model: choice.model,
           kind,
           consultation: includeConsultation,
@@ -317,7 +294,7 @@ ${instructions ? `\nInstruções do médico:\n${hide(instructions)}` : ''}${sect
         result.text,
         patient.social_name || patient.name,
       ),
-      model: { id: modelId, label: choice.label, model: choice.model },
+      model: { id: choice.id, label: choice.label, model: choice.model },
       usage: result.usage,
     });
   },

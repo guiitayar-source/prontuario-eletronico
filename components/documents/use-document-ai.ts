@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { apiFetch } from '@/lib/supabase/http';
 import type { ClinicalDocument } from '@/lib/document-fields';
-export type AiModel = {
+type AiModel = {
   id: string;
   label: string;
-  model: string;
   configured: boolean;
 };
 export type InstructionTemplate = {
@@ -14,15 +13,14 @@ export type InstructionTemplate = {
   instructions: string;
   updated_at?: string;
 };
-/** Estado e chamadas da IA de documentos: modelos, modelos de instrução e geração. */
+/** Estado e chamadas da IA de documentos: configuração, modelos de instrução e geração. */
 export function useDocumentAi(
   d: ClinicalDocument,
   onApply: (text: string) => void,
 ) {
   const [open, setOpen] = useState(false),
-    [models, setModels] = useState<AiModel[]>([]),
+    [model, setModel] = useState<AiModel | null>(null),
     [templates, setTemplates] = useState<InstructionTemplate[]>([]),
-    [modelId, setModelId] = useState(''),
     [templateId, setTemplateId] = useState(''),
     [instructions, setInstructions] = useState(''),
     [templateName, setTemplateName] = useState(''),
@@ -61,15 +59,8 @@ export function useDocumentAi(
         error?: string;
       };
       if (!response.ok) throw new Error(result.error);
-      setModels(result.models);
+      setModel(result.models.find((item) => item.id === 'openai-luna') ?? null);
       setTemplates(result.templates);
-      const stored = window.localStorage.getItem('psywrite-document-ai-model');
-      const selected = result.models.find(
-        (item) => item.configured && item.id === stored,
-      );
-      setModelId(
-        selected?.id || result.models.find((item) => item.configured)?.id || '',
-      );
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -81,7 +72,7 @@ export function useDocumentAi(
     const next = !open;
     setOpen(next);
     setMessage('');
-    if (next && !models.length && !loading) void loadOptions();
+    if (next && !model && !loading) void loadOptions();
   }
 
   function selectTemplate(id: string) {
@@ -175,6 +166,7 @@ export function useDocumentAi(
   }
 
   async function generate() {
+    if (!model?.configured) return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -193,7 +185,7 @@ export function useDocumentAi(
           consultationId: d.consultation_id,
           kind: d.kind,
           documentDate: d.document_date || '',
-          modelId,
+          modelId: model.id,
           instructions,
           includeConsultation:
             Boolean(d.consultation_id) && includeConsultation,
@@ -235,10 +227,8 @@ export function useDocumentAi(
   return {
     open,
     setOpen,
-    models,
+    model,
     templates,
-    modelId,
-    setModelId,
     templateId,
     instructions,
     setInstructions,

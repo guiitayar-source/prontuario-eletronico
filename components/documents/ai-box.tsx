@@ -12,10 +12,8 @@ export function DocumentAiBox({
   const {
     open,
     setOpen,
-    models,
+    model,
     templates,
-    modelId,
-    setModelId,
     templateId,
     instructions,
     setInstructions,
@@ -78,52 +76,26 @@ export function DocumentAiBox({
           </div>
 
           {loading ? (
-            <p className="muted">Carregando modelos…</p>
+            <p className="muted">Carregando…</p>
           ) : (
             <>
-              <div className="document-ai-grid">
-                <label>
-                  Modelo de instruções
-                  <select
-                    value={templateId}
-                    onChange={(event) => selectTemplate(event.target.value)}
-                  >
-                    <option value="">Sem modelo salvo</option>
-                    {matchingTemplates.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Modelo de IA
-                  <select
-                    value={modelId}
-                    onChange={(event) => {
-                      setModelId(event.target.value);
-                      window.localStorage.setItem(
-                        'psywrite-document-ai-model',
-                        event.target.value,
-                      );
-                    }}
-                  >
-                    {!modelId && (
-                      <option value="">Nenhum modelo configurado</option>
-                    )}
-                    {models.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id}
-                        disabled={!item.configured}
-                      >
-                        {item.label}
-                        {item.configured ? '' : ' · não configurado'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <label>
+                Modelo de instruções
+                <select
+                  value={templateId}
+                  onChange={(event) => selectTemplate(event.target.value)}
+                >
+                  <option value="">Sem modelo salvo</option>
+                  {matchingTemplates.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {model && !model.configured && (
+                <p className="muted">{model.label} ainda não foi configurado.</p>
+              )}
 
               <label>
                 Instruções para este documento
@@ -271,7 +243,7 @@ export function DocumentAiBox({
               <button
                 className="primary document-ai-generate"
                 type="button"
-                disabled={busy || !modelId}
+                disabled={busy || !model?.configured}
                 onClick={() => void generate()}
               >
                 <Sparkles size={15} />{' '}

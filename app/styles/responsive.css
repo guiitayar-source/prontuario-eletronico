@@ -32,10 +32,6 @@
   }
 }
 @media (max-width: 760px) {
-  .document-ai-grid {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
   .document-ai-box {
     padding: 15px;
   }
