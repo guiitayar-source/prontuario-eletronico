@@ -203,7 +203,7 @@ export default function SncrPreparation() {
             ? 'Numeração real da Anvisa. '
             : 'Homologação da Anvisa, sem validade para dispensação. '}
           Esta página só pede e acompanha a numeração; a receita é feita no
-          editor, no passo a passo “Colocar numeração da Anvisa”.
+          editor, na opção “Com numeração SNCR”.
         </p>
         {!enabled && (
           <p role="status" className="sncr-alert">

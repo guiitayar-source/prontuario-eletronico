@@ -428,6 +428,7 @@ export function useDocuments(patient: Patient, enabled = true) {
     preview,
     signatureSession,
     profile,
+    patient,
     signatureExpired: signatureState.expired,
     signatureNotice,
     signingDocId,
