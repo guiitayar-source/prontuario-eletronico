@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClinicalDocument } from '../document-fields.ts';
 import { documentPdf } from '../document-pdf.ts';
 import { withPdfData } from '../supabase/document-pdf-data.ts';
+import { drawsSignatureStamp } from '../sncr/policy.ts';
 import { HttpError } from '../supabase/server.ts';
 import { decryptToken, encryptToken, formatCpf } from './crypto-utils.ts';
 import { getSignatureProvider } from './provider-factory.ts';
@@ -378,6 +379,7 @@ export async function signDocumentAttempt(
       signerName: cn ? cn[1].split(':')[0].trim() : doc.physician_name,
       signerCpf: formatCpf(a.signer_cpf),
       doctorCrm: doc.physician_registration,
+      drawVisualBox: drawsSignatureStamp(doc),
       reason:
         'Documento assinado digitalmente com certificado ICP-Brasil (RDC Anvisa 1.000/2025)',
     });
