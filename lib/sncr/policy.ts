@@ -42,3 +42,11 @@ export function prescriptionSigningBlock(
   // RET tem fluxo e PDF próprios (duas vias, idade e sexo do paciente; RDC 471/2021).
   return null;
 }
+
+/**
+ * Selo visual “ASSINADO DIGITALMENTE” no rodapé do PDF. A RCE eletrônica sai no modelo oficial da
+ * Anvisa, que já tem o campo de registro da assinatura e o QR de conferência no canto inferior
+ * direito: o selo por cima escondia esse QR. Mesmo critério do fluxo com numeração (rce-workflow.ts).
+ */
+export const drawsSignatureStamp = (doc: { kind: string; prescription_category?: string | null }) =>
+  !(doc.kind === 'Receita' && (doc.prescription_category || 'RCE') === 'RCE');
