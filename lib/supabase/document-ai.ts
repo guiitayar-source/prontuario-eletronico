@@ -27,11 +27,11 @@ const uuid =
 function documentModel() {
   return {
     id: 'openai-luna',
-    label: 'OpenAI · Luna',
+    label: 'OpenAI · GPT-6 Luna',
     model:
       process.env.OPENAI_DOCUMENT_MODEL ||
       process.env.OPENAI_LUNA_MODEL ||
-      'gpt-5.6-luna',
+      'gpt-6-luna',
     configured: isAiProviderConfigured('openai'),
   };
 }
