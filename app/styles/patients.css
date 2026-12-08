@@ -1,34 +1,43 @@
 .registry-title {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 25px;
-  margin: 25px 0 30px;
+  gap: 24px;
+  padding-bottom: 20px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--border);
 }
 .registry-title h2 {
-  font-size: 25px;
+  font-family: var(--font-editorial);
+  font-size: 28px;
   font-weight: 600;
+  color: var(--text-strong);
 }
 .registry-title p {
   color: var(--text-muted);
   font-size: 14px;
-  line-height: 1.7;
-  margin-top: 8px;
+  line-height: 1.6;
+  margin-top: 6px;
 }
 .patient-search {
-  background: var(--surface);
-  border: 1px solid var(--theme-border, var(--border));
-  border-radius: 10px;
+  background: var(--surface-gradient);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
   padding: 24px;
 }
 .registry-search {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--theme-border, var(--border));
-  padding: 11px 14px;
-  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  border-radius: var(--radius);
   color: var(--text-muted);
+}
+.registry-search:focus-within {
+  border-color: var(--accent-border);
 }
 .registry-search input {
   width: 100%;

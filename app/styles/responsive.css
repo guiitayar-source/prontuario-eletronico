@@ -41,21 +41,21 @@
     flex-direction: column;
   }
   .rail {
-    width: 60px;
-    left: 8px;
-    top: 54px;
-    bottom: 8px;
+    width: 56px;
+    left: 0;
+    top: 48px;
+    bottom: 0;
   }
   .main-shell {
-    margin-left: 76px;
-    width: calc(100% - 76px);
+    margin-left: 56px;
+    width: calc(100% - 56px);
   }
   .rail nav {
-    padding: 16px 6px;
+    padding: 14px 6px;
   }
   .nav-item {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
   .nav-item {
     font-size: 10px;
@@ -131,6 +131,13 @@
     width: 100%;
     position: static;
     max-height: none;
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+  }
+  .spellcheck-privacy {
+    margin: 12px 17px 0;
   }
   .history-card p {
     font-size: 14px;

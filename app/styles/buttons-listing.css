@@ -1,25 +1,25 @@
 .primary,
 .secondary {
-  padding: 10px 16px;
-  border-radius: 12px;
+  padding: 9px 16px;
+  border-radius: var(--radius);
   font-size: 13px;
   font-weight: 600;
+  transition: background-color var(--ease-state), border-color var(--ease-state), opacity var(--ease-state);
 }
 .primary {
   background: var(--accent);
   color: var(--on-accent);
-  transition: background-color 0.2s ease;
 }
 .primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 .secondary {
-  background: transparent;
+  background: var(--surface-2);
   border: 1px solid var(--border-strong);
   color: var(--text);
 }
 .secondary:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--surface-3);
   border-color: var(--border-strong);
 }
 .footnote {

@@ -14,51 +14,59 @@
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
-/* Painel lateral da consulta: cartões recolhíveis */
+/* Painel lateral da consulta: coluna editorial aberta, sem caixas fechadas */
 .clinical-sidebar {
   position: sticky;
-  top: 62px;
+  top: 68px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-height: calc(100vh - 78px);
+  gap: 20px;
+  max-height: calc(100vh - 84px);
   overflow-y: auto;
+  border-left: 1px solid var(--border);
+  padding-left: 28px;
 }
 .side-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+}
+.side-card + .side-card {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
 }
 .side-card-heading {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-right: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 .side-card-toggle {
   flex: 1;
   justify-content: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 14px;
+  gap: 8px;
+  padding: 4px 0;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-strong);
   text-align: left;
 }
 .side-card-toggle:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: transparent;
+  color: var(--accent);
 }
 .side-card-toggle > svg:first-child {
-  color: var(--accent);
+  color: var(--text-muted);
 }
 .side-card-chevron {
   margin-left: auto;
   color: var(--text-subtle);
-  transition: transform 0.2s ease;
+  transition: transform 0.15s ease;
 }
 .side-card.collapsed .side-card-chevron {
   transform: rotate(-90deg);
@@ -66,12 +74,14 @@
 .side-card-heading .text-button {
   font-size: 12px;
   color: var(--accent);
+  padding: 4px;
 }
 .side-card-body {
-  padding: 0 12px 10px;
+  padding: 4px 0 0;
 }
 .side-card-body .mini-section {
-  padding: 12px 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
 }
 .side-card-body .mini-section:last-of-type {
   border-bottom: 0;
@@ -79,14 +89,15 @@
 .side-card-body .card-heading {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   color: var(--text-subtle);
 }
 .side-card-body .mini-section p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  margin-top: 4px;
 }
 .consultation-history-link:hover:not(:disabled) strong {
   color: var(--accent);

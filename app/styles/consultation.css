@@ -1,31 +1,31 @@
-/* Consultation Timer / Cronômetro do Atendimento */
+/* Consultation Timer / Cronômetro do Atendimento (discreto, sem caixa rígida) */
 .consultation-timer-card {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 5px;
-  background: var(--surface);
-  border: 1px solid var(--theme-border, var(--border));
-  border-radius: 9px;
-  padding: 8px 14px;
-  box-shadow: 0 2px 6px rgba(36, 71, 52, 0.04);
-  transition: all 0.2s ease;
-  min-width: 175px;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 4px 0;
+  box-shadow: none;
+  transition: color var(--ease-state);
+  min-width: 160px;
 }
 
 .consultation-timer-card:hover {
-  border-color: var(--border);
-  box-shadow: 0 3px 10px rgba(36, 71, 52, 0.08);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .consultation-timer-card.paused {
-  background: var(--surface);
-  border-color: var(--warning-border);
+  background: transparent;
+  border-color: transparent;
 }
 
 .consultation-timer-card.finalized {
-  background: var(--surface);
-  border-color: var(--border);
+  background: transparent;
+  border-color: transparent;
 }
 
 .timer-top-row {
@@ -128,12 +128,13 @@
 }
 
 .timer-digits {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-family: var(--font-code);
   font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  color: var(--text-strong);
 }
 
 .timer-icon {
@@ -242,10 +243,10 @@
 }
 
 .editor-timer-digits {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-weight: 600;
+  font-family: var(--font-code);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
 }
 
 .editor-timer-sub {
@@ -320,8 +321,8 @@
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 36px;
   align-items: start;
 }
 .workspace.focused {
@@ -386,32 +387,37 @@
   background: var(--surface-gradient);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 .editor-header {
-  padding: 27px 30px 23px;
+  padding: 26px 32px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
 }
 .editor-header h2 {
-  font-size: 22px;
-  font-weight: 550;
-  letter-spacing: -0.5px;
-  margin-top: 5px;
+  font-family: var(--font-editorial);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.25px;
+  color: var(--text-strong);
+  margin-top: 4px;
 }
 .draft-chip {
   font-size: 12px;
+  font-weight: 500;
   color: var(--warning);
-  background: var(--surface-2);
-  padding: 5px 10px;
-  border-radius: 5px;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
 }
 .editor-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 30px;
+  padding: 12px 32px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
@@ -423,15 +429,24 @@
   gap: 7px;
 }
 .editor-toolbar button {
-  color: var(--theme-primary, var(--accent));
+  color: var(--accent);
   font-size: 13px;
+  font-weight: 500;
 }
 .spellcheck-privacy {
-  padding: 12px clamp(16px, 3vw, 30px);
-  border-bottom: 1px solid var(--border);
+  margin: 16px 32px 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius);
   background: var(--surface-2);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
+}
+.spellcheck-privacy-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 .spellcheck-privacy-toggle {
   display: flex;
@@ -441,6 +456,17 @@
   text-align: left;
   color: var(--text-muted);
   font-size: inherit;
+}
+.spellcheck-privacy-dismiss {
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-subtle);
+  flex-shrink: 0;
+  transition: background-color var(--ease-state), color var(--ease-state);
+}
+.spellcheck-privacy-dismiss:hover {
+  background: var(--surface-3);
+  color: var(--text-strong);
 }
 .spellcheck-privacy-toggle svg {
   flex-shrink: 0;

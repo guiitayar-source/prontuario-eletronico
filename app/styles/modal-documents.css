@@ -30,10 +30,12 @@
   padding: 6px;
 }
 .modal h2 {
-  font-size: 24px;
+  font-family: var(--font-editorial);
+  font-size: 26px;
   font-weight: 600;
-  letter-spacing: -0.5px;
-  margin: 6px 30px 20px 0;
+  letter-spacing: -0.3px;
+  color: var(--text-strong);
+  margin: 4px 30px 18px 0;
 }
 .modal p,
 .modal li {
