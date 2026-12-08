@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import {
   Palette,
   Check,
@@ -8,6 +9,7 @@ import {
   Moon,
   Sun,
   Monitor,
+  Shield,
 } from 'lucide-react';
 import { useTheme, THEMES, MODES, type ThemeName, type ThemeMode } from '@/lib/theme';
 import { NavigationRail } from './navigation-rail';
@@ -16,6 +18,10 @@ import { isClinicalRole } from '@/lib/roles';
 import { ProfessionalProfileCard } from './professional-profile';
 import { PlatformPanel } from './platform';
 import { BackupStatusPanel } from './backup-status';
+import {
+  isSpellcheckNoticeDismissed,
+  setSpellcheckNoticeDismissed,
+} from './clinical-record/spellcheck-privacy-notice';
 
 const MODE_ICONS: Record<ThemeMode, typeof Moon> = { dark: Moon, light: Sun, system: Monitor };
 
@@ -31,6 +37,17 @@ export default function Settings({
   const { theme, setTheme, gradient, setGradient, mode, setMode, resolvedMode } = useTheme();
   const { role } = useAccess();
   const medical = isClinicalRole(role);
+  const [showSpellcheckNotice, setShowSpellcheckNotice] = useState(true);
+
+  useEffect(() => {
+    setShowSpellcheckNotice(!isSpellcheckNoticeDismissed());
+  }, []);
+
+  function toggleSpellcheckNotice() {
+    const next = !showSpellcheckNotice;
+    setShowSpellcheckNotice(next);
+    setSpellcheckNoticeDismissed(!next);
+  }
 
   return (
     <div className="app-shell">
@@ -200,6 +217,44 @@ export default function Settings({
                   </button>
                 </div>
               </section>
+
+              {medical && (
+                <section className="settings-card">
+                  <div className="settings-card-header">
+                    <div className="settings-header-icon">
+                      <Shield size={20} />
+                    </div>
+                    <div>
+                      <h2>Avisos do atendimento</h2>
+                      <p>
+                        Controle quais lembretes aparecem na tela de evolução clínica.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="gradient-toggle-row">
+                    <div className="gradient-toggle-desc">
+                      <strong>Privacidade do corretor ortográfico</strong>
+                      <p>
+                        Exibe no topo da evolução o aviso sobre manter a verificação ortográfica local no navegador.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showSpellcheckNotice}
+                      className={`custom-switch ${showSpellcheckNotice ? 'checked' : ''}`}
+                      onClick={toggleSpellcheckNotice}
+                    >
+                      <span className="switch-handle" />
+                      <span className="switch-text">
+                        {showSpellcheckNotice ? 'Ativado' : 'Oculto'}
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              )}
 
               {/* Card 3: Demonstração e Prévia */}
               <section className="settings-card preview-sample-card">
