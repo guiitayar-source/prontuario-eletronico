@@ -11,6 +11,69 @@
 .prescription-editor {
   min-width: 0;
 }
+.recipe-delivery-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.recipe-delivery-option {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  transition: background-color var(--ease-state), border-color var(--ease-state), color var(--ease-state);
+}
+.recipe-delivery-option:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.recipe-delivery-option.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-strong);
+}
+.recipe-delivery-option > svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.recipe-delivery-option strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+}
+.recipe-delivery-option small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.doc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.doc-form-grid label {
+  margin-top: 12px;
+}
+.doc-form-grid input {
+  margin: 6px 0 6px;
+}
+@media (max-width: 700px) {
+  .recipe-delivery-switch,
+  .doc-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .prescription-sidebar {
   display: flex;
   flex-direction: column;
@@ -175,16 +238,16 @@
 }
 .prescription-state {
   width: fit-content;
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 0;
+  border-radius: 0;
   color: var(--text-muted);
-  background: var(--surface-2);
-  font-size: 10px;
+  background: transparent;
+  font-size: 11px;
   font-weight: 500;
 }
 .prescription-state[data-draft='true'] {
   color: var(--warning);
-  background: var(--warning-soft);
+  background: transparent;
 }
 .prescription-active-label {
   color: var(--accent);

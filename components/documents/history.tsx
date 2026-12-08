@@ -31,19 +31,19 @@ export function DocumentHistory({
             <strong>{d.kind}</strong>
             {d.kind === 'Receita' && <span className="muted">{d.rce_emission ? numberedStateLabel(d.rce_emission.state, numberedCategoryOf(d.prescription_category), d.rce_emission.environment) : 'SNCR sem confirmação'}</span>}
             {d.rce_emission ? null : d.status === 'SIGNED' ? (
-              <span style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--success)', fontSize: '11px', padding: '2px 8px', borderRadius: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ color: 'var(--success)', fontSize: '12px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <CheckCircle2 size={12} /> Assinado ICP-Brasil
               </span>
             ) : d.status === 'SIGNING' ? (
-              <span style={{ backgroundColor: 'var(--warning-soft)', color: 'var(--warning)', fontSize: '11px', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
-                ⏳ Assinando...
+              <span style={{ color: 'var(--warning)', fontSize: '12px', fontWeight: 500 }}>
+                Assinando…
               </span>
             ) : d.status === 'SIGNATURE_FAILED' ? (
-              <span style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '11px', padding: '2px 8px', borderRadius: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ color: 'var(--danger)', fontSize: '12px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <AlertCircle size={12} /> Falha na assinatura
               </span>
             ) : (
-              <span style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)', fontSize: '11px', padding: '2px 8px', borderRadius: '12px' }}>
+              <span style={{ color: 'var(--warning)', fontSize: '12px', fontWeight: 500 }}>
                 Rascunho
               </span>
             )}

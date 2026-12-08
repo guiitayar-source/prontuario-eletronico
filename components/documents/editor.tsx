@@ -5,7 +5,7 @@ import {
   documentTemplate,
   type ClinicalDocument,
 } from '@/lib/document-fields';
-import { Download, Hash, ShieldCheck, Key, Lock } from 'lucide-react';
+import { Download, Hash, ShieldCheck, Key, Lock, Printer } from 'lucide-react';
 import type { DocumentsController } from './use-documents';
 import { DocumentAiBox } from './ai-box';
 import { DocumentTemplates } from './templates';
@@ -42,6 +42,7 @@ export function DocumentEditor({
   const [templatesOpen, setTemplatesOpen] = useState(false);
   // Modo escolhido por receita nesta montagem do editor; padrão: sem numeração.
   const [rceModeFor, setRceModeFor] = useState<{ id: string; mode: 'sem' | 'com' } | null>(null);
+  const [deliveryFor, setDeliveryFor] = useState<{ id: string; mode: 'manual' | 'digital' } | null>(null);
   const [rceSignProblem, setRceSignProblem] = useState<{ id: string; message: string } | null>(null);
   const [confirmSignFor, setConfirmSignFor] = useState<string | null>(null);
   const rceModeName = useId();
@@ -59,6 +60,20 @@ export function DocumentEditor({
   const category = d.prescription_category || 'RCE';
   const signingBlock = isRecipe ? prescriptionSigningBlock(category) : null;
   const noun = prescription ? 'receita' : 'documento';
+  const manualAllowed = !isRecipe || category === 'RCE' || category === 'RET' || category === 'SIMPLES';
+  // Receita: separa o fluxo rápido (imprimir PDF para assinatura manual) do fluxo eletrônico
+  // (ICP-Brasil / RCE). Se já houver certificado conectado ou emissão iniciada, abre no digital.
+  const defaultDelivery: 'manual' | 'digital' =
+    !isRecipe || rceLocked || isSigned || isSigning || !!docs.signatureSession || !manualAllowed
+      ? 'digital'
+      : 'manual';
+  const deliveryMode: 'manual' | 'digital' =
+    !isRecipe || rceLocked || isSigned || isSigning || !manualAllowed
+      ? 'digital'
+      : deliveryFor?.id === d.id
+        ? deliveryFor.mode
+        : defaultDelivery;
+  const isManualRecipe = isRecipe && deliveryMode === 'manual';
   // RCE tem dois caminhos, escolhidos na tela: sem numeração (transição até 03/03/2027, assina
   // pelo botão do rodapé) ou com numeração SNCR (passo a passo do RcePanel, só com SNCR ligado).
   // Os campos do modelo oficial valem para os dois. Notificações A e B só existem numeradas.
@@ -69,7 +84,7 @@ export function DocumentEditor({
       ? rceModeFor.mode
       : 'sem';
   const numbered = isRecipe && isNumberedCategory(category) ? category : null;
-  const showNumbered = !!numbered && !isSigned && (numbered === 'RCE' || rceTest);
+  const showNumbered = !isManualRecipe && !!numbered && !isSigned && (numbered === 'RCE' || rceTest);
   const showRcePanel = showNumbered && (!isRce || rceMode === 'com');
   const rceSignInFooter = !isRce || rceMode === 'sem';
   const numberedName = numberedLabels[numbered || 'RCE'];
@@ -118,7 +133,37 @@ export function DocumentEditor({
               : 'Novo documento'}
       </h2>
 
-      {isRecipe && (
+      {isRecipe && !isSigned && !isSigning && !rceLocked && (
+        <div className="recipe-delivery-switch" role="group" aria-label="Forma de emissão da receita">
+          <button
+            type="button"
+            className={isManualRecipe ? 'recipe-delivery-option active' : 'recipe-delivery-option'}
+            aria-pressed={isManualRecipe}
+            disabled={!manualAllowed}
+            onClick={() => setDeliveryFor({ id: d.id, mode: 'manual' })}
+          >
+            <Printer size={15} aria-hidden />
+            <span>
+              <strong>Imprimir PDF (assinatura manual)</strong>
+              <small>Fluxo direto: texto livre e PDF com timbre, sem certificado digital.</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={!isManualRecipe ? 'recipe-delivery-option active' : 'recipe-delivery-option'}
+            aria-pressed={!isManualRecipe}
+            onClick={() => setDeliveryFor({ id: d.id, mode: 'digital' })}
+          >
+            <ShieldCheck size={15} aria-hidden />
+            <span>
+              <strong>Assinar digitalmente (ICP-Brasil / RCE)</strong>
+              <small>Certificado em nuvem e modelo oficial da Anvisa.</small>
+            </span>
+          </button>
+        </div>
+      )}
+
+      {isRecipe && !isManualRecipe && (
         <p role="status" className="muted">
           {rceLocked
             ? numberedStateLabel(d.rce_emission!.state, numberedCategoryOf(category), d.rce_emission!.environment)
@@ -132,7 +177,7 @@ export function DocumentEditor({
           {!rceLocked && rceEnvironment !== 'prd' && ' A emissão integrada em produção ainda está indisponível.'}
         </p>
       )}
-      {isRecipe && !isSigned && signingBlock && <p role="status">{signingBlock}</p>}
+      {isRecipe && !isManualRecipe && !isSigned && signingBlock && <p role="status">{signingBlock}</p>}
 
       {docs.signatureNotice && (
         <output
@@ -172,7 +217,7 @@ export function DocumentEditor({
             A assinatura digital foi registrada e o conteúdo está bloqueado para edição. Para realizar alterações, duplique-o como um novo rascunho.
           </p>
         </div>
-      ) : (
+      ) : !isManualRecipe ? (
         <div
           style={{
             display: 'flex',
@@ -247,7 +292,7 @@ export function DocumentEditor({
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
       {docs.error && (
         <div className="capture-error" role="alert">
@@ -285,37 +330,39 @@ export function DocumentEditor({
             </select>
           </label>
         )}
-        <label>
-          Paciente
-          <input value={d.patient_name} readOnly />
-        </label>
-        <label>
-          {d.kind === 'Receita' ? 'Data (opcional)' : 'Data'}
-          <input
-            type="date"
-            value={d.document_date || ''}
-            readOnly={isSigned}
-            onChange={(e) => update({ document_date: e.target.value })}
-          />
-        </label>
-        <label>
-          Nome profissional
-          <input
-            maxLength={180}
-            value={d.physician_name}
-            readOnly={isSigned}
-            onChange={(e) => update({ physician_name: e.target.value })}
-          />
-        </label>
-        <label>
-          CRM/UF e RQE
-          <input
-            maxLength={120}
-            value={d.physician_registration}
-            readOnly={isSigned}
-            onChange={(e) => update({ physician_registration: e.target.value })}
-          />
-        </label>
+        <div className="doc-form-grid">
+          <label>
+            Paciente
+            <input value={d.patient_name} readOnly />
+          </label>
+          <label>
+            {d.kind === 'Receita' ? 'Data (opcional)' : 'Data'}
+            <input
+              type="date"
+              value={d.document_date || ''}
+              readOnly={isSigned}
+              onChange={(e) => update({ document_date: e.target.value })}
+            />
+          </label>
+          <label>
+            Nome profissional
+            <input
+              maxLength={180}
+              value={d.physician_name}
+              readOnly={isSigned}
+              onChange={(e) => update({ physician_name: e.target.value })}
+            />
+          </label>
+          <label>
+            CRM/UF e RQE
+            <input
+              maxLength={120}
+              value={d.physician_registration}
+              readOnly={isSigned}
+              onChange={(e) => update({ physician_registration: e.target.value })}
+            />
+          </label>
+        </div>
         {d.consultation_id && (
           <label>
             <input
@@ -330,13 +377,15 @@ export function DocumentEditor({
         <div className="document-tools">
           {!isSigned && (
             <button
+              type="button"
               className="secondary"
+              title="Preenche o texto com a estrutura padrão deste tipo de documento"
               onClick={() => {
-                if (!d.text || window.confirm('Substituir o texto pelo modelo?'))
+                if (!d.text.trim() || window.confirm('Substituir o texto atual pela estrutura padrão?'))
                   update({ text: documentTemplate(d.kind) });
               }}
             >
-              Preparar modelo
+              {d.text.trim() ? 'Restaurar texto padrão' : 'Inserir estrutura padrão'}
             </button>
           )}
           {!prescription && !isSigned && (
@@ -364,13 +413,13 @@ export function DocumentEditor({
                 height: '36px',
                 fontSize: '13px',
               }}
-              title="Baixar modelo original do receituário em Word (.docx)"
+              title="Baixar modelo em Word (.docx) para preenchimento externo"
             >
               <Download size={14} />
               Baixar modelo Word (.docx)
             </a>
           )}
-          {ai && !isSigned && (
+          {ai && !isSigned && !isRecipe && (
             <DocumentAiBox
               key={`${d.id}:${d.kind}`}
               document={d}
@@ -485,6 +534,26 @@ export function DocumentEditor({
               Duplicar como novo rascunho
             </button>
           </>
+        ) : isManualRecipe ? (
+          <>
+            <button
+              type="button"
+              className="secondary"
+              disabled={docs.busy || isSigning || rceLocked}
+              onClick={() => void docs.save()}
+            >
+              Salvar rascunho
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={docs.busy || isSigning || rceLocked || !d.text.trim() || !manualAllowed}
+              onClick={() => void docs.pdf()}
+            >
+              <Printer size={15} aria-hidden />
+              PDF para impressão e assinatura manual
+            </button>
+          </>
         ) : (
           <>
             <button
@@ -547,7 +616,27 @@ export function DocumentEditor({
               </div>
             ) : !rceSignInFooter ? (
               <p className="rce-footer-note">Com numeração, a assinatura é feita no passo a passo acima.</p>
-            ) : (
+            ) : isManualRecipe ? (
+          <>
+            <button
+              type="button"
+              className="secondary"
+              disabled={docs.busy || isSigning || rceLocked}
+              onClick={() => void docs.save()}
+            >
+              Salvar rascunho
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={docs.busy || isSigning || rceLocked || !d.text.trim() || !manualAllowed}
+              onClick={() => void docs.pdf()}
+            >
+              <Printer size={15} aria-hidden />
+              PDF para impressão e assinatura manual
+            </button>
+          </>
+        ) : (
               <button
                 type="button"
                 className="primary"

@@ -244,3 +244,23 @@ test('excluir rascunhos: um a um ou os listados, com confirmação na tela; assi
   expect(saves).toHaveLength(1);
   expect(dialogs).toBe(0);
 });
+
+test('sem certificado conectado, Nova receita abre no fluxo direto de PDF manual e permite alternar para digital', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/digital-signature/session', (r) => r.fulfill({ json: { active: false } }));
+  await page.route('**/api/sncr/rce**', (r) => r.fulfill({ json: { enabled: false } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Paciente Sintético/ }).click();
+  await page.getByRole('button', { name: /Nova receita/ }).first().click();
+
+  const switcher = page.getByRole('group', { name: 'Forma de emissão da receita' });
+  await expect(switcher.getByRole('button', { name: /Imprimir PDF/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Como emitir esta RCE' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /PDF para impressão e assinatura manual/ })).toBeVisible();
+
+  await switcher.getByRole('button', { name: /Assinar digitalmente/ }).click();
+  await expect(page.getByRole('group', { name: 'Como emitir esta RCE' })).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: /Conectar certificado para assinar/ }),
+  ).toBeVisible();
+});
