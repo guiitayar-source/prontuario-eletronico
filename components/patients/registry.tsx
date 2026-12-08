@@ -10,6 +10,8 @@ import {
 import {
   fieldGroups,
   emptyPatient,
+  formatBrazilPhone,
+  formatCep,
   type Patient,
   type PatientInput,
 } from '@/lib/patient-fields';
@@ -43,15 +45,70 @@ export function PatientForm({
   onCancel: () => void;
   onDirty?: (dirty: boolean) => void;
 }) {
-  const [form, setForm] = useState<PatientInput>(patient || emptyPatient()),
+  const [form, setForm] = useState<PatientInput>(
+      patient
+        ? {
+            ...patient,
+            phone: formatBrazilPhone(patient.phone || ''),
+            secondary_phone: formatBrazilPhone(patient.secondary_phone || ''),
+            guardian_phone: formatBrazilPhone(patient.guardian_phone || ''),
+            emergency_phone: formatBrazilPhone(patient.emergency_phone || ''),
+            zip_code: formatCep(patient.zip_code || ''),
+          }
+        : emptyPatient(),
+    ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [errors, setErrors] = useState<Record<string, string>>({}),
     [conflict, setConflict] = useState(false),
-    [discard, setDiscard] = useState(false);
+    [discard, setDiscard] = useState(false),
+    [cepStatus, setCepStatus] = useState('');
   const id = useRef(patient?.id || crypto.randomUUID());
-  const dirty =
-    JSON.stringify(form) !== JSON.stringify(patient || emptyPatient());
+  const lastCepRef = useRef((patient?.zip_code || '').replace(/\D/g, ''));
+  const cepAbortRef = useRef<AbortController | null>(null);
+  const initialForm = useRef<PatientInput>(form);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
+
+  useEffect(() => () => cepAbortRef.current?.abort(), []);
+
+  async function lookupCep(digits: string) {
+    if (digits.length !== 8 || digits === lastCepRef.current) return;
+    lastCepRef.current = digits;
+    cepAbortRef.current?.abort();
+    const controller = new AbortController();
+    cepAbortRef.current = controller;
+    setCepStatus('Buscando endereço…');
+    try {
+      const r = await fetch(`/api/cep?cep=${digits}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const d = (await r.json()) as {
+        street?: string;
+        neighborhood?: string;
+        city?: string;
+        state?: string;
+        error?: string;
+      };
+      if (!r.ok) {
+        setCepStatus(d.error || 'CEP não encontrado.');
+        return;
+      }
+      setForm((prev) => ({
+        ...prev,
+        street: d.street || prev.street,
+        neighborhood: d.neighborhood || prev.neighborhood,
+        city: d.city || prev.city,
+        state: d.state || prev.state,
+      }));
+      setCepStatus('');
+      document.getElementById('patient-address_number')?.focus();
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        setCepStatus('Não foi possível consultar o CEP agora.');
+      }
+    }
+  }
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
       if (dirty) {
@@ -157,16 +214,57 @@ export function PatientForm({
                   <input
                     id={`patient-${f}`}
                     type={type}
+                    inputMode={
+                      type === 'tel'
+                        ? 'tel'
+                        : f === 'zip_code'
+                          ? 'numeric'
+                          : undefined
+                    }
+                    placeholder={
+                      type === 'tel'
+                        ? '(11) 99999-9999'
+                        : f === 'zip_code'
+                          ? '00000-000'
+                          : undefined
+                    }
                     autoComplete="off"
                     value={form[f]}
                     required={f === 'name'}
-                    maxLength={f === 'state' ? 2 : 180}
+                    maxLength={
+                      f === 'state' ? 2 : f === 'zip_code' ? 9 : 180
+                    }
                     disabled={busy}
                     aria-invalid={!!errors[f]}
                     aria-describedby={errors[f] ? `error-${f}` : undefined}
-                    onChange={(e) => setForm({ ...form, [f]: e.target.value })}
+                    onChange={(e) => {
+                      let next = e.target.value;
+                      if (type === 'tel') {
+                        next = formatBrazilPhone(next);
+                      } else if (f === 'zip_code') {
+                        next = formatCep(next);
+                        const digits = next.replace(/\D/g, '');
+                        if (digits.length < 8) {
+                          setCepStatus('');
+                          lastCepRef.current = '';
+                        } else {
+                          void lookupCep(digits);
+                        }
+                      } else if (f === 'state') {
+                        next = next.toUpperCase();
+                      }
+                      setForm((prev) => ({ ...prev, [f]: next }));
+                    }}
                   />
                 )}{' '}
+                {f === 'zip_code' && cepStatus && !errors[f] && (
+                  <small
+                    role="status"
+                    style={{ fontSize: '12px', color: 'var(--text-muted)' }}
+                  >
+                    {cepStatus}
+                  </small>
+                )}
                 {errors[f] && (
                   <small id={`error-${f}`} className="field-error">
                     {errors[f]}

@@ -112,6 +112,28 @@ export function validCpf(cpf: string) {
   return true;
 }
 
+/** Formata telefone brasileiro enquanto digita: (11) 99999-9999 ou (11) 3333-4444. */
+export function formatBrazilPhone(value: string): string {
+  const trimmed = value.trimStart();
+  // Mantém números internacionais com "+" sem interferir na digitação.
+  if (trimmed.startsWith('+')) return value.slice(0, 30);
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+/** Formata CEP brasileiro enquanto digita: 00000-000. */
+export function formatCep(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 5) return digits;
+  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+}
+
 export function validate(data: Record<string, unknown>) {
   const p = emptyPatient(),
     errors: Record<string, string> = {};
