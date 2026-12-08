@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   assertClinicalRole,
   body,
@@ -23,6 +24,9 @@ export const clinicalContext = handle(async (request, { db, clinic, role }) => {
   if (!patient || patient.length > 180)
     throw new HttpError(400, 'Informe o paciente.');
   if (request.method === 'GET') {
+    // Diagnósticos, medicamentos e alergias passam para a ficha principal na mesclagem; os vínculos
+    // com consultas ficam na ficha de origem da consulta.
+    const group = await patientGroup({ db, clinic }, patient);
     const [conditions, medications, allergies, state, links, medicationState] = await Promise.all([
       db
         .from('patient_conditions')
@@ -52,7 +56,7 @@ export const clinicalContext = handle(async (request, { db, clinic, role }) => {
         .from('consultation_diagnoses')
         .select('*')
         .eq('clinic_id', clinic)
-        .eq('patient_id', patient)
+        .in('patient_id', group)
         .order('created_at', { ascending: true }),
       db.from('patient_medication_states').select('*').eq('clinic_id', clinic).eq('id', patient).maybeSingle(),
     ]);

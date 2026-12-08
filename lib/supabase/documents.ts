@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   assertClinicalRole,
   handle,
@@ -65,13 +66,15 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
   if (request.method === 'GET') {
     if (action === 'profile') return json({ profile: await profile() });
     if (!pid) throw new HttpError(400, 'Informe o paciente.');
+    // Documentos das fichas mescladas a esta continuam nelas; a lista e o PDF leem o grupo.
+    const group = await patientGroup({ db, clinic }, pid);
     if (action === 'pdf') {
       const d = check(
         await db
           .from('clinical_documents')
           .select('*')
           .eq('clinic_id', clinic)
-          .eq('patient_id', pid)
+          .in('patient_id', group)
           .eq('id', u.searchParams.get('id') || '')
           .maybeSingle(),
       );
@@ -161,7 +164,7 @@ export const documents = handle(async (request, { db, clinic, role, user }) => {
           .from('clinical_documents')
           .select('*')
           .eq('clinic_id', clinic)
-          .eq('patient_id', pid)
+          .in('patient_id', group)
           .order('updated_at', { ascending: false }),
       );
     // Rascunhos excluídos continuam no banco (e na auditoria); só saem da lista.

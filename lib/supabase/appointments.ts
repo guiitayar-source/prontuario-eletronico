@@ -21,7 +21,7 @@ export const appointments = handle(async (request, ctx) => {
   else if (action === 'no_show') values = { status: 'no_show', arrived_at: null };
   else if (action === 'reset') { from = ['scheduled', 'no_show']; values = { status: 'scheduled', arrived_at: null }; }
   else if (action !== 'cancel') {
-    await patient(ctx, data.patient_id);
+    await patient(ctx, data.patient_id, { active: true });
     const start = Number(data.starts_at), end = Number(data.ends_at);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end > 4102444800000 || end - start < 600000 || end - start > 28800000) throw new HttpError(422, 'O atendimento deve durar entre 10 minutos e 8 horas, com datas válidas.');
     if (!['presencial', 'teleconsulta'].includes(String(data.modality))) throw new HttpError(422, 'Modalidade inválida.');

@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import _sharp from 'sharp';
 import { fileType, MAX_FILE } from '../file-utils.ts';
 import type { ExamDefinition } from '../exams.ts';
@@ -368,7 +369,7 @@ export const aiFiles = handle(async (request, { db, clinic, role, user }) => {
       .select('id,name,mime,size,category,storage_path')
       .eq('id', attachmentId)
       .eq('clinic_id', clinic)
-      .eq('patient_id', patientId)
+      .in('patient_id', await patientGroup({ db, clinic }, patientId))
       .is('archived_at', null)
       .maybeSingle(),
   );

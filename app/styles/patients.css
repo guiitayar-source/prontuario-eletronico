@@ -262,3 +262,129 @@
     font-size: 12px;
   }
 }
+/* Mesclagem de fichas duplicadas (Pacientes › Duplicados) */
+.merge-page {
+  display: grid;
+  gap: 20px;
+}
+.merge-page h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.merge-pair {
+  flex-wrap: wrap;
+}
+.merge-reasons {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.merge-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+.merge-picker ul {
+  list-style: none;
+  border: 1px solid var(--theme-border, var(--border));
+  border-radius: 7px;
+  margin-top: 6px;
+}
+.merge-picker li button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+}
+.merge-picker li button:hover {
+  background: var(--theme-hover-bg, var(--surface));
+}
+.merge-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--theme-border, var(--border));
+  border-radius: 7px;
+  padding: 8px 12px;
+}
+.merge-keep {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  border: 0;
+  margin-bottom: 20px;
+}
+.merge-keep legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.merge-keep label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--theme-border, var(--border));
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.merge-keep label.selected {
+  border-color: var(--accent);
+}
+.merge-keep small {
+  display: block;
+  color: var(--text-subtle);
+  margin-top: 4px;
+}
+.merge-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.merge-table th,
+.merge-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--theme-border-subtle, var(--border));
+  vertical-align: top;
+}
+.merge-table thead th,
+.merge-group th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.merge-table tbody th {
+  font-weight: 500;
+  width: 26%;
+}
+.merge-table tbody th small {
+  display: block;
+}
+.merge-same {
+  color: var(--text-muted);
+}
+.merge-option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.merge-empty {
+  color: var(--text-subtle);
+  font-style: italic;
+}
+.merge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.merge-confirm {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.merge-confirm p {
+  flex: 1 1 100%;
+  line-height: 1.6;
+}

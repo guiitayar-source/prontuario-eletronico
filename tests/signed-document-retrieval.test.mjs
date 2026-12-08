@@ -25,6 +25,8 @@ function fakeFetch(input, init = {}) {
     return reply(hash && (!pathFilter || pathFilter === `eq.${recordedPath}`)
       ? [{ signed_pdf_hash: hash, signed_pdf_storage_path: recordedPath }] : []);
   }
+  // Fichas mescladas a este paciente (lib/supabase/patients.ts, patientGroup): nenhuma.
+  if (url.pathname === '/rest/v1/patients' && url.searchParams.has('merged_into')) return reply([]);
   if (url.pathname === '/rest/v1/patients') return reply({ cpf: '', street: '', city: '', state: '' });
   if (url.pathname === '/rest/v1/document_profiles') return reply(null);
   // RCE eletrônica da main (lib/supabase/documents.ts): nenhuma emissão para o documento.
@@ -42,18 +44,18 @@ const request = () => new Request('https://psywrite.example/api/documents?action
 describe('recuperação do artefato assinado', () => {
   beforeEach(() => { process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://synthetic.invalid'; process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'fake-public'; process.env.SUPABASE_SECRET_KEY = 'fake-secret'; doc = { ...base }; mode = 'available'; hash = digest; recordedPath = base.signed_pdf_path; calls = []; globalThis.fetch = fakeFetch; });
   it('gera PDF de documento não assinado', async () => { doc.status = 'DRAFT'; const r = await documents(request()); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /pdf/); });
-  it('entrega os bytes originais quando o PDF assinado existe', async () => { const r = await documents(request()); assert.equal(r.status, 200); assert.deepEqual(new Uint8Array(await r.arrayBuffer()), artifact); assert.ok(!calls.some((c) => c.path === '/rest/v1/patients')); });
+  it('entrega os bytes originais quando o PDF assinado existe', async () => { const r = await documents(request()); assert.equal(r.status, 200); assert.deepEqual(new Uint8Array(await r.arrayBuffer()), artifact); assert.ok(!calls.some((c) => c.path === '/rest/v1/patients' && !c.query.includes('merged_into'))); });
   for (const scenario of ['missing-path', 'missing', 'network', 'read-failure', 'corrupt']) it(`não regenera em falha de recuperação: ${scenario}`, async () => {
     // eslint-disable-next-line typescript/unbound-method -- Captura para restaurar o método no protótipo.
     const original = Blob.prototype.arrayBuffer;
     if (scenario === 'missing-path') doc.signed_pdf_path = null;
     if (scenario === 'missing' || scenario === 'network' || scenario === 'corrupt') mode = scenario;
     if (scenario === 'read-failure') Blob.prototype.arrayBuffer = async () => { throw new Error('synthetic read error'); };
-    try { const r = await documents(request()); assert.ok(r.status >= 400); assert.match((await r.json()).error, /assinado/i); assert.ok(!calls.some((c) => c.path === '/rest/v1/patients')); assert.ok(!calls.some((c) => c.method !== 'GET' && !c.path.includes('/rpc/session_is_strong'))); }
+    try { const r = await documents(request()); assert.ok(r.status >= 400); assert.match((await r.json()).error, /assinado/i); assert.ok(!calls.some((c) => c.path === '/rest/v1/patients' && !c.query.includes('merged_into'))); assert.ok(!calls.some((c) => c.method !== 'GET' && !c.path.includes('/rpc/session_is_strong'))); }
     finally { Blob.prototype.arrayBuffer = original; }
   });
-  it('documento SUPERSEDED conserva os bytes do original assinado', async () => { doc.status='SUPERSEDED'; const r=await documents(request()); assert.equal(r.status,200); assert.deepEqual(new Uint8Array(await r.arrayBuffer()),artifact); assert.ok(!calls.some(c=>c.path==='/rest/v1/patients')); });
-  it('documento SUPERSEDED sem original retorna erro sem regenerar', async () => { doc.status='SUPERSEDED'; doc.signed_pdf_path=null; const r=await documents(request()); assert.equal(r.status,503); assert.ok(!calls.some(c=>c.path==='/rest/v1/patients')); });
+  it('documento SUPERSEDED conserva os bytes do original assinado', async () => { doc.status='SUPERSEDED'; const r=await documents(request()); assert.equal(r.status,200); assert.deepEqual(new Uint8Array(await r.arrayBuffer()),artifact); assert.ok(!calls.some(c=>c.path==='/rest/v1/patients' && !c.query.includes('merged_into'))); });
+  it('documento SUPERSEDED sem original retorna erro sem regenerar', async () => { doc.status='SUPERSEDED'; doc.signed_pdf_path=null; const r=await documents(request()); assert.equal(r.status,503); assert.ok(!calls.some(c=>c.path==='/rest/v1/patients' && !c.query.includes('merged_into'))); });
   it('admite artefato histórico sem hash cadastrado', async () => { hash = null; const r = await documents(request()); assert.equal(r.status, 200); assert.deepEqual(new Uint8Array(await r.arrayBuffer()), artifact); });
   it('recusa caminho que diverge do registro de assinatura existente', async () => {
     doc.signed_pdf_path = 'clinic-1/signatures/outro.pdf';

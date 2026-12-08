@@ -66,6 +66,10 @@ export type Patient = PatientInput & {
   updated_at: number;
   /** Paciente arquivado: fora das listas, busca e agenda; nada é excluído. */
   archived_at?: number | null;
+  /** Ficha absorvida numa mesclagem: id da ficha principal. */
+  merged_into?: string | null;
+  /** Fichas mescladas a esta (só ao abrir pelo id). */
+  absorbed?: { id: string; name: string; merged_at: string }[];
   draft_key: string;
 };
 export const fields = fieldGroups.flatMap((group) =>

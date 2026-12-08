@@ -94,6 +94,10 @@ só para `PSYWRITE_ADMIN_USER_IDS`) ou com `scripts/clinic-plan.mjs` (ver `OPERA
   são adendos. Não altere o formato canônico sem tratar as assinaturas existentes.
 - **IA só OpenAI** (`lib/ai/client.ts`), sempre com `store: false`. Nada de IA escreve no
   prontuário sem revisão humana explícita.
+- **Fichas mescladas.** Mesclar não move consultas, documentos, anexos, exames nem importações: a
+  ficha absorvida ganha `merged_into` e some da busca (`supabase/migrations/20261208120000_patient_merge.sql`,
+  tela em `components/patients/duplicates/`). Toda leitura de histórico por paciente usa
+  `patientGroup()` (`lib/supabase/patients.ts`) com `.in('patient_id', grupo)`, não `.eq`.
 - **Estilo visual sóbrio**: uma cor de destaque para ações e estados; sem cores por categoria,
   ícones decorativos ou cartões aninhados (referência: página Equipe).
 - `next dev` gera `AGENTS.md`/`CLAUDE.md` se faltarem; a geração está desligada em `next.config.ts`

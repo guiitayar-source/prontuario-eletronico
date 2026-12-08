@@ -27,6 +27,7 @@ const permissions = (ai: boolean): [string, boolean, boolean][] => [
   [ai ? 'Exames e leitura por IA' : 'Exames', true, false],
   ['Agenda', true, true],
   ['Cadastro de pacientes', true, true],
+  ['Mesclar fichas duplicadas', true, false],
   ['Envio de anexos', true, true],
 ];
 

@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import { exportFHIR, type Snapshot } from '../fhir/export.ts';
 import {
   assertClinicalRole,
@@ -16,7 +17,7 @@ export const fhir = handle(async (request, ctx) => {
         .from('attachments')
         .select('storage_path')
         .eq('clinic_id', ctx.clinic)
-        .eq('patient_id', url.searchParams.get('patientId') || '')
+        .in('patient_id', await patientGroup(ctx, url.searchParams.get('patientId') || ''))
         .eq('id', url.searchParams.get('attachment') || '')
         .is('archived_at', null)
         .maybeSingle(),
