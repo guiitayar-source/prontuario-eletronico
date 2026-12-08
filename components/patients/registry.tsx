@@ -17,14 +17,20 @@ import { NavigationRail } from '../navigation-rail';
 import { PatientSearch } from './search';
 import { ImportPanel } from '../imports';
 import { FhirExportPanel } from '../fhir-export';
+import { DuplicatesPanel } from './duplicates';
 export { PatientSearch };
 export async function fetchPatient(id: string) {
   const r = await fetch(`/api/patients?id=${encodeURIComponent(id)}`, {
     cache: 'no-store',
   });
-  const d = (await r.json()) as { patient: Patient; error?: string };
+  const d = (await r.json()) as {
+    patient: Patient;
+    absorbed?: Patient['absorbed'];
+    error?: string;
+  };
   if (!r.ok) throw new Error(d.error || 'Não foi possível abrir o paciente.');
-  return d.patient;
+  // Ficha absorvida numa mesclagem: o servidor devolve a principal e as fichas mescladas a ela.
+  return d.absorbed?.length ? { ...d.patient, absorbed: d.absorbed } : d.patient;
 }
 export function PatientForm({
   patient,
@@ -291,6 +297,19 @@ export function PatientDetails({
           lista, da busca e da agenda. O prontuário continua guardado.
         </div>
       )}
+      {!!patient.absorbed?.length && (
+        <div className="capture-notice">
+          Esta ficha reúne também{' '}
+          {patient.absorbed
+            .map(
+              (a) =>
+                `${a.name} (mesclada em ${new Date(a.merged_at).toLocaleDateString('pt-BR')})`,
+            )
+            .join(', ')}
+          . O histórico dessas fichas aparece aqui; para desfazer, use
+          Pacientes › Duplicados.
+        </div>
+      )}
       {archiveError && (
         <div className="capture-error" role="alert">
           {archiveError}
@@ -332,7 +351,7 @@ export default function Registry({
   onSettings?: () => void;
 }) {
   const [create, setCreate] = useState(false),
-    [tab, setTab] = useState<'list' | 'archived' | 'transfer'>('list'),
+    [tab, setTab] = useState<'list' | 'archived' | 'transfer' | 'duplicates'>('list'),
     [transferBusy, setTransferBusy] = useState(false);
   const role = useAccess().role;
   const medical = isClinicalRole(role);
@@ -361,6 +380,8 @@ export default function Registry({
                       ? 'Pacientes arquivados não aparecem na lista, na busca nem na agenda. Abra o cadastro para restaurar.'
                       : tab === 'list'
                       ? 'Busque um paciente no topo da página ou comece um novo cadastro.'
+                      : tab === 'duplicates'
+                      ? 'Junte fichas da mesma pessoa (cadastro feito duas vezes, nome incompleto na importação). Nada é apagado e dá para desfazer.'
                       : 'Traga prontuários de outro sistema ou exporte o prontuário de um paciente.'}
                   </p>
                 </div>
@@ -389,6 +410,13 @@ export default function Registry({
                     </button>
                   )}
                   <button
+                    className={tab === 'duplicates' ? 'selected' : ''}
+                    disabled={transferBusy}
+                    onClick={() => setTab('duplicates')}
+                  >
+                    Duplicados
+                  </button>
+                  <button
                     className={tab === 'transfer' ? 'selected' : ''}
                     onClick={() => setTab('transfer')}
                   >
@@ -396,7 +424,9 @@ export default function Registry({
                   </button>
                 </div>
               )}
-              {tab === 'transfer' && medical ? (
+              {tab === 'duplicates' && medical ? (
+                <DuplicatesPanel onOpenId={onOpenId} />
+              ) : tab === 'transfer' && medical ? (
                 <div className="imports-page">
                   <FhirExportPanel />
                   <ImportPanel
