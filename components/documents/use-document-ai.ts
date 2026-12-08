@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/supabase/http';
 import type { ClinicalDocument } from '@/lib/document-fields';
 type AiModel = {
@@ -17,8 +17,10 @@ export type InstructionTemplate = {
 export function useDocumentAi(
   d: ClinicalDocument,
   onApply: (text: string) => void,
+  initialSummary = '',
 ) {
-  const [open, setOpen] = useState(false),
+  const hasInitialSummary = Boolean(initialSummary.trim());
+  const [open, setOpen] = useState(hasInitialSummary),
     [model, setModel] = useState<AiModel | null>(null),
     [templates, setTemplates] = useState<InstructionTemplate[]>([]),
     [templateId, setTemplateId] = useState(''),
@@ -32,6 +34,10 @@ export function useDocumentAi(
     [includeClinicalContext, setIncludeClinicalContext] = useState(true),
     [includeCurrentText, setIncludeCurrentText] = useState(
       Boolean(d.text.trim()),
+    ),
+    [externalSummary, setExternalSummary] = useState(initialSummary),
+    [includeExternalSummary, setIncludeExternalSummary] = useState(
+      hasInitialSummary,
     ),
     [proposal, setProposal] = useState(''),
     [applyMode, setApplyMode] = useState<'replace' | 'append'>('replace'),
@@ -74,6 +80,14 @@ export function useDocumentAi(
     setMessage('');
     if (next && !model && !loading) void loadOptions();
   }
+
+  useEffect(() => {
+    if (hasInitialSummary && !model && !loading) {
+      void loadOptions();
+    }
+    // Executa apenas na montagem quando o editor abre com resumo desidentificado pré-carregado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasInitialSummary]);
 
   function selectTemplate(id: string) {
     setTemplateId(id);
@@ -191,6 +205,7 @@ export function useDocumentAi(
             Boolean(d.consultation_id) && includeConsultation,
           includeClinicalContext,
           currentText: includeCurrentText ? d.text : '',
+          externalSummary: includeExternalSummary ? externalSummary : '',
         }),
       });
       const result = (await response.json()) as {
@@ -243,6 +258,10 @@ export function useDocumentAi(
     setIncludeClinicalContext,
     includeCurrentText,
     setIncludeCurrentText,
+    externalSummary,
+    setExternalSummary,
+    includeExternalSummary,
+    setIncludeExternalSummary,
     proposal,
     setProposal,
     applyMode,

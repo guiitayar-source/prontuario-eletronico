@@ -119,4 +119,31 @@ for (const role of ['owner', 'doctor', 'secretary']) {
       await expect(heading).toHaveCount(0);
     }
   });
+
+  test(`${role}: botão "Assistente clínico" com plano ia ${shows}`, async ({
+    page,
+  }) => {
+    await setup(page, role, ['ia']);
+    const assistantBtn = page.getByRole('button', {
+      name: 'Assistente clínico',
+    });
+    if (clinical) {
+      await expect(assistantBtn).toBeVisible();
+      await assistantBtn.click();
+      await expect(
+        page.getByRole('complementary', { name: 'Assistente clínico' }),
+      ).toBeVisible();
+    } else {
+      await expect(assistantBtn).toHaveCount(0);
+    }
+  });
 }
+
+test('owner sem plano ia: botão "Assistente clínico" não aparece', async ({
+  page,
+}) => {
+  await setup(page, 'owner', []);
+  await expect(
+    page.getByRole('button', { name: 'Assistente clínico' }),
+  ).toHaveCount(0);
+});

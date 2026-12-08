@@ -22,3 +22,4 @@
 @import './styles/prescription-check.css'; /* Conferência pública da receita (QR da farmácia) */
 @import './styles/diagnoses.css'; /* Diagnósticos CID-10/CID-11 */
 @import './styles/exams.css'; /* Exames laboratoriais e leitura de laudos por IA */
+@import './styles/clinical-assistant.css'; /* Assistente clínico local */

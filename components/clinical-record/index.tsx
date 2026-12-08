@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConsultationHistory, ConsultationPreview } from './history';
 import { ImportedHistory } from '../imports';
 import { ClinicalContextEditor } from '../clinical-context';
@@ -20,9 +20,12 @@ import {
   Mic,
   ArrowUpRight,
   Timer,
+  Sparkles,
 } from 'lucide-react';
 import { EvolutionSignatureDetailsModal } from '../evolution-signature-details-modal';
 import { ConsultationTimer } from '../consultation-timer';
+import { ClinicalAssistantDrawer } from '../clinical-assistant';
+import { useFeature } from '../plan';
 import { date, type RecordEntry } from './types';
 import { EvolutionStatusBanner } from './status-banner';
 import { SpellcheckPrivacyNotice } from './spellcheck-privacy-notice';
@@ -111,6 +114,16 @@ export default function ClinicalRecord({
     anamnesator,
   } = useClinicalRecord({ patient, appointmentId });
   const [previewId, setPreviewId] = useState<string>();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [reportAiSummary, setReportAiSummary] = useState('');
+  const hasIaFeature = useFeature('ia');
+  const canUseAssistant = medical && hasIaFeature;
+
+  useEffect(() => {
+    if (modal !== 'documento' && reportAiSummary) {
+      setReportAiSummary('');
+    }
+  }, [modal, reportAiSummary]);
   const previousConsultations = rows.filter((entry) => entry.id !== current?.id);
   const preview = medical && previousConsultations.find((entry) => entry.id === previewId);
 
@@ -192,6 +205,17 @@ export default function ClinicalRecord({
                 </button>
               )}
               <div className="tabs-spacer" />
+              {canUseAssistant && (
+                <button
+                  type="button"
+                  className={assistantOpen ? 'assistant-toggle active' : 'assistant-toggle'}
+                  onClick={() => setAssistantOpen((open) => !open)}
+                  aria-expanded={assistantOpen}
+                >
+                  <Sparkles size={15} />
+                  <span>Assistente clínico</span>
+                </button>
+              )}
               {tab === 'consulta' && (
                 <button onClick={() => setPanel(!panel)} aria-expanded={panel}>
                   {panel ? (
@@ -562,9 +586,23 @@ export default function ClinicalRecord({
           ) : modal === 'receita' ? (
             <PrescriptionWorkspace docs={docs} consultationId={current?.id} />
           ) : (
-            <DocumentEditor docs={docs} />
+            <DocumentEditor docs={docs} initialAiSummary={reportAiSummary} />
           )}
         </DialogFrame>
+      )}
+      {canUseAssistant && (
+        <ClinicalAssistantDrawer
+          patient={patient}
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+          activeConsultationId={current?.id}
+          onSendToReportAi={(deidentifiedSummary) => {
+            setAssistantOpen(false);
+            setReportAiSummary(deidentifiedSummary);
+            docs.open(undefined, current?.id, false, '', 'Relatório');
+            setModal('documento');
+          }}
+        />
       )}
     </div>
   );

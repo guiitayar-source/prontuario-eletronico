@@ -1,0 +1,1 @@
+export { ClinicalAssistantDrawer } from './drawer';

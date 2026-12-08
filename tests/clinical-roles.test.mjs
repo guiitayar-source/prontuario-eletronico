@@ -139,6 +139,11 @@ const guarded = [
     message: 'O contexto clínico é exclusivo da equipe médica.',
   },
   {
+    path: 'clinical-assistant',
+    method: 'GET',
+    message: 'O assistente clínico é exclusivo da equipe médica.',
+  },
+  {
     path: 'documents',
     method: 'GET',
     message: 'Documentos clínicos são exclusivos da equipe médica.',

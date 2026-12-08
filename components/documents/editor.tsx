@@ -29,9 +29,11 @@ import { rceFieldsFromText, rceMedicinesBlank } from '@/lib/sncr/rce-text';
 export function DocumentEditor({
   docs,
   prescription = false,
+  initialAiSummary = '',
 }: {
   docs: DocumentsController;
   prescription?: boolean;
+  initialAiSummary?: string;
 }) {
   const ai = useFeature('ia');
   const rceEnvironment = useRceEnvironment();
@@ -372,6 +374,7 @@ export function DocumentEditor({
             <DocumentAiBox
               key={`${d.id}:${d.kind}`}
               document={d}
+              initialSummary={initialAiSummary}
               onApply={(text) => update({ text })}
             />
           )}

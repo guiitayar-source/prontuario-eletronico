@@ -47,7 +47,12 @@ export function syntheticSession(user_metadata: Record<string, unknown> = {}) {
 // o Supabase (auth, vínculo com a clínica, Storage) é respondido aqui, sem rede de verdade.
 // Com `signedIn` falso, o Supabase sintético responde do mesmo jeito, mas o navegador começa sem
 // sessão (tela de entrada).
-export async function signIn(page: Page, role = 'owner', signedIn = true) {
+export async function signIn(
+  page: Page,
+  role = 'owner',
+  signedIn = true,
+  features: string[] = [],
+) {
   const session = syntheticSession();
   if (signedIn)
     await page.addInitScript(
@@ -64,15 +69,20 @@ export async function signIn(page: Page, role = 'owner', signedIn = true) {
         : path.endsWith('/clinics')
           ? { require_mfa: false }
           : path.endsWith('/clinic_features')
-            ? { features: [] }
+            ? { features }
             : [];
     await route.fulfill({ json: data });
   });
 }
 // Sessão e API sintéticas do consultório, sem abrir nenhuma tela. Devolve o estado que os testes
 // consultam e alteram.
-export async function mockApi(page: Page, role = 'owner', signedIn = true) {
-  await signIn(page, role, signedIn);
+export async function mockApi(
+  page: Page,
+  role = 'owner',
+  signedIn = true,
+  features: string[] = [],
+) {
+  await signIn(page, role, signedIn, features);
   const state = {
     clinicalRequests: [] as string[],
     medicationState: {
@@ -190,6 +200,8 @@ export async function mockApi(page: Page, role = 'owner', signedIn = true) {
     else if (path === '/api/platform') data = { enabled: false, clinics: [] };
     else if (path === '/api/backup-status')
       data = { available: true, verified: null, external: null };
+    else if (path === '/api/clinical-assistant')
+      data = { tool: url.searchParams.get('tool') || '', data: {} };
     else {
       state.unhandled.push(path);
       data = {};
@@ -199,8 +211,12 @@ export async function mockApi(page: Page, role = 'owner', signedIn = true) {
   return state;
 }
 /** Abre o prontuário do paciente sintético, como a maioria dos testes precisa. */
-export async function setup(page: Page, role = 'owner') {
-  const state = await mockApi(page, role);
+export async function setup(
+  page: Page,
+  role = 'owner',
+  features: string[] = [],
+) {
+  const state = await mockApi(page, role, true, features);
   await page.goto('/');
   await page.getByRole('button', { name: /Paciente Sintético/ }).click();
   if (role !== 'secretary')

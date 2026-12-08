@@ -5,9 +5,11 @@ import { useDocumentAi } from './use-document-ai';
 export function DocumentAiBox({
   document: d,
   onApply,
+  initialSummary = '',
 }: {
   document: ClinicalDocument;
   onApply: (text: string) => void;
+  initialSummary?: string;
 }) {
   const {
     open,
@@ -28,6 +30,10 @@ export function DocumentAiBox({
     setIncludeClinicalContext,
     includeCurrentText,
     setIncludeCurrentText,
+    externalSummary,
+    setExternalSummary,
+    includeExternalSummary,
+    setIncludeExternalSummary,
     proposal,
     setProposal,
     applyMode,
@@ -46,7 +52,7 @@ export function DocumentAiBox({
     deleteTemplate,
     generate,
     apply,
-  } = useDocumentAi(d, onApply);
+  } = useDocumentAi(d, onApply, initialSummary);
 
   return (
     <div className="document-ai">
@@ -228,6 +234,32 @@ export function DocumentAiBox({
                     />
                     Texto já escrito neste documento
                   </label>
+                )}
+                {(externalSummary.trim() || initialSummary.trim()) && (
+                  <>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={includeExternalSummary}
+                        onChange={(event) =>
+                          setIncludeExternalSummary(event.target.checked)
+                        }
+                      />
+                      Resumo longitudinal desidentificado (do Assistente local)
+                    </label>
+                    {includeExternalSummary && (
+                      <textarea
+                        aria-label="Resumo longitudinal desidentificado"
+                        className="document-ai-instructions"
+                        rows={6}
+                        maxLength={40000}
+                        value={externalSummary}
+                        onChange={(event) =>
+                          setExternalSummary(event.target.value)
+                        }
+                      />
+                    )}
+                  </>
                 )}
               </fieldset>
 

@@ -153,6 +153,11 @@ export const documentAi = handle(
       60_000,
       'Texto atual',
     );
+    const externalSummary = cleanText(
+      data.externalSummary ?? '',
+      40_000,
+      'Resumo clínico desidentificado',
+    );
     const documentDate = cleanText(data.documentDate ?? '', 10, 'Data do documento');
     const choice = documentModel();
     if (
@@ -265,7 +270,7 @@ export const documentAi = handle(
     const prompt = `Crie um rascunho do tipo "${kind}".
 Paciente: ${PATIENT_MARKER}
 Data do documento: ${documentDate || 'Não informada; deixar em branco, sem presumir uma data.'}
-${instructions ? `\nInstruções do médico:\n${hide(instructions)}` : ''}${section('Consulta vinculada', hide(consultationText))}${section('Adendos da consulta', hide(addendaText))}${section('Contexto clínico selecionado', clinicalContext)}${section('Texto atual selecionado pelo médico', hide(currentText))}`;
+${instructions ? `\nInstruções do médico:\n${hide(instructions)}` : ''}${section('Resumo longitudinal desidentificado (revisado pelo médico)', hide(externalSummary))}${section('Consulta vinculada', hide(consultationText))}${section('Adendos da consulta', hide(addendaText))}${section('Contexto clínico selecionado', clinicalContext)}${section('Texto atual selecionado pelo médico', hide(currentText))}`;
     if (prompt.length > 150_000)
       throw new HttpError(
         413,
@@ -284,6 +289,7 @@ ${instructions ? `\nInstruções do médico:\n${hide(instructions)}` : ''}${sect
           consultation: includeConsultation,
           clinical_context: includeClinicalContext,
           current_text: Boolean(currentText),
+          external_summary: Boolean(externalSummary),
         },
       }),
     );
