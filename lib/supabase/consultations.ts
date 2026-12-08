@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   assertClinicalRole,
   handle,
@@ -16,6 +17,8 @@ export const consultations = handle(async (request, { db, clinic, role }) => {
   if (request.method === 'GET') {
     const patient = url.searchParams.get('patientId');
     if (!patient) throw new HttpError(400, 'Informe o paciente.');
+    // Inclui as fichas mescladas a esta (o histórico delas continua na ficha de origem).
+    const group = await patientGroup({ db, clinic }, patient);
     const rows = check(
       await db
         .from('consultations')
@@ -23,7 +26,7 @@ export const consultations = handle(async (request, { db, clinic, role }) => {
           '*,consultation_addenda(*),current_signature:evolution_signatures!current_signature_id(*)'
         )
         .eq('clinic_id', clinic)
-        .eq('patient_id', patient)
+        .in('patient_id', group)
         .order('created_at', { ascending: false }),
     );
     return json({ consultations: rows });

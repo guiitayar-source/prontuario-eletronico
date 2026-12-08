@@ -65,6 +65,10 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/clinic_features':
       return Response.json({ features: clinicFeatures });
   }
+  // Fichas mescladas ao paciente aberto (patientGroup): nenhuma.
+  if (url.pathname === '/rest/v1/patients' && url.searchParams.has('merged_into')) {
+    return Response.json([]);
+  }
   if (url.pathname in restResponses) {
     return Response.json(restResponses[url.pathname]);
   }
@@ -209,7 +213,8 @@ test('endpoint recusa tool fora da allowlist e mantém consultas somente GET tra
     (r) => r.pathname === '/rest/v1/consultations',
   );
   assert.equal(consultationQueries.length, 1);
-  assert.match(consultationQueries[0].search, /patient_id=eq\.pac-001/);
+  // O grupo do paciente aberto (ele e as fichas mescladas a ele); aqui, só ele.
+  assert.match(consultationQueries[0].search, /patient_id=in\.%28pac-001%29/);
   assert.doesNotMatch(consultationQueries[0].search, /outro-paciente-999/);
 });
 

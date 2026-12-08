@@ -227,6 +227,16 @@ const guarded = [
     message: 'Apenas prescritores podem utilizar o SNCR.',
   },
   {
+    path: 'patient-merge?view=duplicates',
+    method: 'GET',
+    message: 'A mesclagem de fichas é exclusiva da equipe médica.',
+  },
+  {
+    path: 'patient-merge?action=merge',
+    method: 'POST',
+    message: 'A mesclagem de fichas é exclusiva da equipe médica.',
+  },
+  {
     path: 'cid',
     method: 'GET',
     message: 'Diagnósticos são exclusivos da equipe médica.',

@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   validateDefinition,
   validateResult,
@@ -30,6 +31,7 @@ export const exams = handle(async (request, { db, clinic, role }) => {
   )
     throw new HttpError(404, 'Paciente não encontrado.');
   if (request.method === 'GET') {
+    const group = await patientGroup({ db, clinic }, patient);
     // Explicit pagination avoids Supabase's default 1000-row truncation.
     const readAll = async (table: string, catalog: boolean) => {
       const rows = [];
@@ -41,7 +43,7 @@ export const exams = handle(async (request, { db, clinic, role }) => {
           .range(offset, offset + 499);
         q = catalog
           ? q.or(`clinic_id.is.null,clinic_id.eq.${clinic}`)
-          : q.eq('clinic_id', clinic).eq('patient_id', patient);
+          : q.eq('clinic_id', clinic).in('patient_id', group);
         const page = check(await q);
         rows.push(...page);
         if (page.length < 500) return rows;

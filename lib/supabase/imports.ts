@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   assertClinicalRole,
   boundedBody,
@@ -24,12 +25,13 @@ export const imports = handle(async (request, { db, clinic, role }) => {
         Number.parseInt(url.searchParams.get('page') || '0') || 0,
       ),
     );
+    const group = patientId ? await patientGroup({ db, clinic }, patientId) : [];
     if (patientId && url.searchParams.get('count') === '1') {
       const q = await db
         .from('import_records')
         .select('id', { count: 'exact', head: true })
         .eq('clinic_id', clinic)
-        .eq('patient_id', patientId)
+        .in('patient_id', group)
         .is('withdrawn_at', null);
       check(q);
       return json({ total: q.count || 0 });
@@ -42,7 +44,7 @@ export const imports = handle(async (request, { db, clinic, role }) => {
           { count: 'exact' },
         )
         .eq('clinic_id', clinic)
-        .eq('patient_id', patientId)
+        .in('patient_id', group)
         .is('withdrawn_at', null)
         .order('occurred_sort', { ascending: false, nullsFirst: false })
         .order('id')

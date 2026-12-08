@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import {
   isAllowedToolName,
   type ClinicalAssistantToolName,
@@ -157,6 +158,8 @@ type PatientRow = {
   schooling: string | null;
   referral_source: string | null;
   created_at: string;
+  /** A ficha e as fichas mescladas a ela (o histórico delas continua na ficha de origem). */
+  group: string[];
 };
 
 async function runOverview(
@@ -181,13 +184,13 @@ async function runOverview(
         'id,description,cid_code,icd11_code,icd11_title,status,notes,created_at,updated_at',
       )
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('updated_at', { ascending: false }),
     db
       .from('patient_medications')
       .select('id,name,dose,instructions,status,created_at,updated_at')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('updated_at', { ascending: false }),
     db
       .from('patient_medication_states')
@@ -199,7 +202,7 @@ async function runOverview(
       .from('patient_allergies')
       .select('id,substance,reaction,status,updated_at')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('updated_at', { ascending: false }),
     db
       .from('patient_allergy_states')
@@ -211,25 +214,25 @@ async function runOverview(
       .from('consultations')
       .select('id,created_at,status')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('created_at', { ascending: false }),
     db
       .from('clinical_documents')
       .select('id,kind,document_date,status')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('document_date', { ascending: false }),
     db
       .from('exam_results')
       .select('id,collected_on,supersedes_id')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .order('collected_on', { ascending: false }),
     db
       .from('import_records')
       .select('id,kind,occurred_at')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patient.id)
+      .in('patient_id', patient.group)
       .is('withdrawn_at', null)
       .order('occurred_sort', { ascending: false, nullsFirst: false }),
   ]);
@@ -355,7 +358,7 @@ async function runOverview(
 async function runListConsultations(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const fromDate = parseOptionalIsoDate(args.from_date, 'Data inicial');
@@ -371,14 +374,14 @@ async function runListConsultations(
         'id,created_at,updated_at,finalized_at,status,text,consultation_addenda(id,created_at,text)',
       )
       .eq('clinic_id', clinic)
-      .eq('patient_id', patientId)
+      .in('patient_id', patientIds)
       .order('created_at', { ascending: false })
       .limit(200),
     db
       .from('consultation_diagnoses')
       .select('consultation_id,description,cid_code,icd11_code,status')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patientId),
+      .in('patient_id', patientIds),
   ]);
 
   const rows = check(consultationsRes) as Array<{
@@ -470,7 +473,7 @@ async function runListConsultations(
 async function runGetConsultationDetail(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const consultationId = parseOptionalString(
@@ -489,14 +492,14 @@ async function runGetConsultationDetail(
         'id,created_at,updated_at,finalized_at,status,text,consultation_addenda(id,created_at,text)',
       )
       .eq('clinic_id', clinic)
-      .eq('patient_id', patientId)
+      .in('patient_id', patientIds)
       .eq('id', consultationId)
       .maybeSingle(),
     db
       .from('consultation_diagnoses')
       .select('description,cid_code,icd11_code,status')
       .eq('clinic_id', clinic)
-      .eq('patient_id', patientId)
+      .in('patient_id', patientIds)
       .eq('consultation_id', consultationId),
   ]);
 
@@ -555,7 +558,7 @@ async function runGetConsultationDetail(
 async function runListMedicationsAndPrescriptions(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const medicationName = parseOptionalString(
@@ -574,13 +577,13 @@ async function runListMedicationsAndPrescriptions(
         .from('patient_medications')
         .select('id,name,dose,instructions,status,created_at,updated_at')
         .eq('clinic_id', clinic)
-        .eq('patient_id', patientId)
+        .in('patient_id', patientIds)
         .order('updated_at', { ascending: false }),
       db
         .from('patient_medication_states')
         .select('state,reviewed_at')
         .eq('clinic_id', clinic)
-        .eq('id', patientId)
+        .eq('id', patientIds[0])
         .maybeSingle(),
       db
         .from('clinical_documents')
@@ -588,7 +591,7 @@ async function runListMedicationsAndPrescriptions(
           'id,document_date,prescription_category,status,text,rce_fields,created_at,updated_at',
         )
         .eq('clinic_id', clinic)
-        .eq('patient_id', patientId)
+        .in('patient_id', patientIds)
         .eq('kind', 'Receita')
         .order('document_date', { ascending: false, nullsFirst: false })
         .order('updated_at', { ascending: false })
@@ -685,7 +688,7 @@ async function readAllExamRows(
   db: Context['db'],
   table: 'exam_definitions' | 'exam_results',
   clinic: string,
-  patientId?: string,
+  patientIds?: string[],
 ) {
   const rows: unknown[] = [];
   for (let offset = 0; ; offset += 500) {
@@ -693,7 +696,7 @@ async function readAllExamRows(
     q =
       table === 'exam_definitions'
         ? q.or(`clinic_id.is.null,clinic_id.eq.${clinic}`)
-        : q.eq('clinic_id', clinic).eq('patient_id', patientId!);
+        : q.eq('clinic_id', clinic).in('patient_id', patientIds!);
     const page = check(await q) as unknown[];
     rows.push(...page);
     if (page.length < 500) return rows;
@@ -703,7 +706,7 @@ async function readAllExamRows(
 async function runListExams(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const examName = parseOptionalString(args.exam_name, 120, 'Nome do exame');
@@ -713,7 +716,7 @@ async function runListExams(
 
   const [definitionsRaw, resultsRaw] = await Promise.all([
     readAllExamRows(db, 'exam_definitions', clinic),
-    readAllExamRows(db, 'exam_results', clinic, patientId),
+    readAllExamRows(db, 'exam_results', clinic, patientIds),
   ]);
 
   const definitions = definitionsRaw as ExamDefinition[];
@@ -789,7 +792,7 @@ async function runListExams(
 async function runListClinicalDocuments(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const kind = parseOptionalString(args.kind, 80, 'Tipo de documento');
@@ -804,7 +807,7 @@ async function runListClinicalDocuments(
     .from('clinical_documents')
     .select('id,kind,document_date,status,text,created_at,updated_at')
     .eq('clinic_id', clinic)
-    .eq('patient_id', patientId)
+    .in('patient_id', patientIds)
     .order('document_date', { ascending: false, nullsFirst: false })
     .order('updated_at', { ascending: false })
     .limit(100);
@@ -849,7 +852,7 @@ async function runListClinicalDocuments(
 async function runListImportedHistory(
   db: Context['db'],
   clinic: string,
-  patientId: string,
+  patientIds: string[],
   args: Record<string, unknown>,
 ) {
   const kind = parseOptionalString(args.kind, 40, 'Tipo do registro importado');
@@ -867,7 +870,7 @@ async function runListImportedHistory(
       'id,source,kind,title,text,occurred_at,source_created_at,source_status',
     )
     .eq('clinic_id', clinic)
-    .eq('patient_id', patientId)
+    .in('patient_id', patientIds)
     .is('withdrawn_at', null)
     .order('occurred_sort', { ascending: false, nullsFirst: false })
     .order('id')
@@ -931,17 +934,17 @@ async function executeReadOnlyTool(
     case 'get_patient_overview':
       return runOverview(db, clinic, patient);
     case 'list_consultations':
-      return runListConsultations(db, clinic, patient.id, args);
+      return runListConsultations(db, clinic, patient.group, args);
     case 'get_consultation_detail':
-      return runGetConsultationDetail(db, clinic, patient.id, args);
+      return runGetConsultationDetail(db, clinic, patient.group, args);
     case 'list_medications_and_prescriptions':
-      return runListMedicationsAndPrescriptions(db, clinic, patient.id, args);
+      return runListMedicationsAndPrescriptions(db, clinic, patient.group, args);
     case 'list_exams':
-      return runListExams(db, clinic, patient.id, args);
+      return runListExams(db, clinic, patient.group, args);
     case 'list_clinical_documents':
-      return runListClinicalDocuments(db, clinic, patient.id, args);
+      return runListClinicalDocuments(db, clinic, patient.group, args);
     case 'list_imported_history':
-      return runListImportedHistory(db, clinic, patient.id, args);
+      return runListImportedHistory(db, clinic, patient.group, args);
   }
 }
 
@@ -982,13 +985,14 @@ export const clinicalAssistant = handle(
         .eq('clinic_id', clinic)
         .eq('id', patientId)
         .maybeSingle(),
-    ) as PatientRow | null;
+    ) as Omit<PatientRow, 'group'> | null;
 
     if (!patient) {
       throw new HttpError(404, 'Paciente não encontrado.');
     }
+    const group = await patientGroup({ db, clinic }, patient.id);
 
-    const data = await executeReadOnlyTool(tool, db, clinic, patient, args);
+    const data = await executeReadOnlyTool(tool, db, clinic, { ...patient, group }, args);
     return json({ tool, data });
   },
 );

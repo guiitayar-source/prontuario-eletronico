@@ -1,3 +1,4 @@
+import { patientGroup } from './patients.ts';
 import { documentKinds } from '../document-fields.ts';
 import {
   isAiProviderConfigured,
@@ -203,7 +204,7 @@ export const documentAi = handle(
           .from('consultations')
           .select('text,created_at,consultation_addenda(text,created_at)')
           .eq('clinic_id', clinic)
-          .eq('patient_id', patientId)
+          .in('patient_id', await patientGroup({ db, clinic }, patientId))
           .eq('id', consultationId)
           .maybeSingle(),
       ) as {

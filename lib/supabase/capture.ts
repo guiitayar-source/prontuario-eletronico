@@ -9,7 +9,7 @@ import {
   writeGuard,
 } from './server.ts';
 import { isClinicalRole } from '../roles.ts';
-import { patient } from './patients.ts';
+import { patient, patientGroup } from './patients.ts';
 import { adminClient } from './admin.ts';
 
 function normalize(result: { request?: { expires_at?: string | number } }) {
@@ -22,14 +22,24 @@ export const capture = handle(async (request, ctx) => {
   const command = async (a: string, d: Record<string, unknown>) => check(await ctx.db.rpc('capture_command', {
     c: ctx.clinic, action: a, d, device_token: request.headers.get('x-device-token'),
   }));
+  // Anexo de uma ficha mesclada a esta: o comando vai com o paciente de origem do anexo.
+  const ownerOf = async (d: Record<string, unknown>) => {
+    if (typeof d.id !== 'string' || typeof d.patientId !== 'string') return d;
+    const row = check(await ctx.db.from('attachments').select('patient_id').eq('clinic_id', ctx.clinic)
+      .eq('id', d.id).maybeSingle()) as { patient_id: string } | null;
+    if (row && row.patient_id !== d.patientId && (await patientGroup(ctx, d.patientId)).includes(row.patient_id))
+      return { ...d, patientId: row.patient_id };
+    return d;
+  };
   if (request.method === 'GET') {
     if (action === 'list' || action === 'archived') {
       if (action === 'archived')
         assertClinicalRole(ctx.role, 'Acesso restrito ao médico.');
       const patientId = url.searchParams.get('patientId')!;
       await patient(ctx, patientId);
+      const group = await patientGroup(ctx, patientId);
       let query = ctx.db.from('attachments').select('id,request_id,name,mime,size,category,created_at').eq('clinic_id', ctx.clinic)
-        .eq('patient_id', patientId).order('created_at').order('id');
+        .in('patient_id', group).order('created_at').order('id');
       query = action === 'archived' ? query.not('archived_at','is',null) : query.is('archived_at',null);
       const rows = check(await query);
       const filledExamSet = new Set<string>();
@@ -38,7 +48,7 @@ export const capture = handle(async (request, ctx) => {
           .from('exam_results')
           .select('attachment_id,provenance')
           .eq('clinic_id', ctx.clinic)
-          .eq('patient_id', patientId);
+          .in('patient_id', group);
         if (examData) {
           for (const item of examData) {
             if (item.attachment_id) filledExamSet.add(item.attachment_id);
@@ -56,7 +66,7 @@ export const capture = handle(async (request, ctx) => {
       });
     }
     if (action === 'file') {
-      const record = await command('file', { id: url.searchParams.get('id'), patientId: url.searchParams.get('patientId') });
+      const record = await command('file', await ownerOf({ id: url.searchParams.get('id'), patientId: url.searchParams.get('patientId') }));
       const signed = check(await bucket.createSignedUrl(record.storage_path, 3600));
       return json({ url: signed.signedUrl, mime: record.mime, name: record.name });
     }
@@ -64,7 +74,8 @@ export const capture = handle(async (request, ctx) => {
     throw new HttpError(404, 'Ação não encontrada.');
   }
   writeGuard(request, 'x-capture-action');
-  const d = await body(request);
+  let d = await body(request);
+  if (['purge', 'delete', 'restore', 'classify'].includes(action)) d = await ownerOf(d);
   if (action === 'prepare') {
     if (typeof d.name !== 'string' || typeof d.mime !== 'string' || !Number.isSafeInteger(d.size) || Number(d.size) < 1 || Number(d.size) > MAX_FILE) throw new HttpError(422, 'Selecione um arquivo de até 12 MB.');
     // eslint-disable-next-line no-control-regex -- remove caracteres de controle do nome do arquivo
